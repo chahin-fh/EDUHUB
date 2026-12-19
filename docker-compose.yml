@@ -1,6 +1,7 @@
 services:
   mongo:
-    image: mongo:7
+    # MongoDB 4.4 is the last version that runs without AVX CPU support.
+    image: mongo:4.4
     container_name: eduhub-mongo
     restart: unless-stopped
     # No published ports: MongoDB is reachable only by the backend
@@ -10,7 +11,7 @@ services:
     networks:
       - eduhub-net
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test: ["CMD", "mongo", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 5s
       retries: 10
