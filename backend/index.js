@@ -14,10 +14,11 @@ const {
     cors,
 } = require("./middleware/security");
 
-// Load environment variables from the root .env file
+// Load environment variables from the root .env file.
+// Do not override variables already set by Docker/Compose.
 require("dotenv").config({
     path: path.resolve(__dirname, ".env"),
-    override: true,
+    override: false,
 });
 
 // Passport Config
