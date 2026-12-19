@@ -15,7 +15,6 @@ dist/
 *.pem
 .vercel/
 mongocnx.txt
-.env
 pnpm-lock.yaml
 .vscode/
 .idea/
