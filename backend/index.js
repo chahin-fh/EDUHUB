@@ -123,7 +123,11 @@ app.use(passport.session());
 // Database connection
 const connectDB = async () => {
     try {
+        // Inside Docker, always try the compose service name first.
+        // This ignores a stale .env that still says localhost.
+        const inDocker = require("fs").existsSync("/.dockerenv");
         const candidates = [
+            inDocker && "mongodb://mongo:27017/EDUHUB",
             process.env.MONGODB_URI,
             process.env.MONGO_URL,
             "mongodb://localhost:27017/EDUHUB",
