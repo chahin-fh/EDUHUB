@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import Sidebar from "@/components/sidebar";
@@ -8,8 +7,6 @@ import { ThemeProvider } from "@/components/theme-provider";
 import ChatWidget from "@/components/chat-widget";
 import ContactSection from "@/components/contact-section";
 import { Toaster } from "@/components/ui/sonner";
-
-const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "EduHub - Votre Plateforme d'Apprentissage",
@@ -30,7 +27,7 @@ export default function RootLayout({
   return (
     <html lang="fr" suppressHydrationWarning>
       <body
-        className={`${inter.className} antialiased min-h-screen flex flex-col`}
+        className="font-sans antialiased min-h-screen flex flex-col"
       >
         <ThemeProvider
           attribute="class"
