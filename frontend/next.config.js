@@ -16,6 +16,10 @@ const nextConfig = {
         source: '/api/:path*',
         destination: `${apiBase}/api/:path*`,
       },
+      {
+        source: '/socket.io/:path*',
+        destination: `${apiBase}/socket.io/:path*`,
+      },
     ];
   },
   async headers() {
