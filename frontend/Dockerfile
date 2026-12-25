@@ -8,12 +8,11 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-# Adresse de l'API vue par le navigateur, figée dans le bundle au build
-ARG NEXT_PUBLIC_API_BASE=http://localhost:5000
+# Adresse du backend vue par le serveur Next (rewrites /api), figée au build.
+# On utilise le nom unique du conteneur : « backend » peut désigner le conteneur
+# d'un autre projet si le VPS partage un réseau Docker.
+ARG NEXT_PUBLIC_API_BASE=http://eduhub-backend:5000
 ENV NEXT_PUBLIC_API_BASE=$NEXT_PUBLIC_API_BASE
-
-# Rewrites are saved at build time, so set the backend host here.
-ENV NEXT_PUBLIC_API_BASE=http://backend:5000
 RUN npm run build
 
 FROM node:20-alpine AS runner

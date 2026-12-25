@@ -11,6 +11,17 @@ export class ApiError extends Error {
 
 type ApiOptions = Omit<RequestInit, "body"> & { body?: unknown };
 
+// Texte d'une réponse d'erreur. Un proxy ou un autre service peut répondre
+// { error: { code, message } } au lieu du { message } de notre backend.
+function responseMessage(data: any, status: number): string {
+  for (const value of [data?.message, data?.error, data?.errors?.[0]]) {
+    if (typeof value === "string" && value) return value;
+    const nested = value?.message ?? value?.msg;
+    if (typeof nested === "string" && nested) return `${nested} (${status})`;
+  }
+  return `Erreur ${status}`;
+}
+
 // Appel à l'API avec le token de session, le JSON et les erreurs gérés
 // au même endroit. Un objet passé dans `body` est converti en JSON.
 export async function api<T = any>(
@@ -49,7 +60,7 @@ export async function api<T = any>(
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new ApiError(
-      data.message || data.error || `Erreur ${response.status}`,
+      responseMessage(data, response.status),
       response.status
     );
   }
