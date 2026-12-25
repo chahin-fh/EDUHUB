@@ -1,4 +1,6 @@
 node_modules/
+backups/
+.env
 .env.local
 .env.development.local
 .env.test.local
@@ -15,7 +17,6 @@ dist/
 *.pem
 .vercel/
 mongocnx.txt
-.env
 pnpm-lock.yaml
 .vscode/
 .idea/
