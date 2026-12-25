@@ -2,12 +2,13 @@ const mongoose = require("mongoose");
 const User = require("../models/User");
 const Conversation = require("../models/Conversation");
 const Message = require("../models/Message");
+const { contains } = require("../utils/helpers");
 // ⚠️ Restriction « payer pour contacter les moniteurs » commentée :
 // const { hasPaidEnrollment } = require("../middleware/enrollment");
 
 function ensureObjectId(id) {
   if (!mongoose.Types.ObjectId.isValid(id)) {
-    const err = new Error("Invalid id");
+    const err = new Error("Identifiant invalide");
     err.status = 400;
     throw err;
   }
@@ -18,7 +19,7 @@ function ensureObjectId(id) {
 async function ensureConversationAccess(conversationId, userId) {
   const conversation = await Conversation.findById(conversationId);
   if (!conversation) {
-    const err = new Error("Conversation not found");
+    const err = new Error("Conversation introuvable");
     err.status = 404;
     throw err;
   }
@@ -28,12 +29,25 @@ async function ensureConversationAccess(conversationId, userId) {
   );
 
   if (!isParticipant) {
-    const err = new Error("Forbidden");
+    const err = new Error("Accès refusé à cette conversation");
     err.status = 403;
     throw err;
   }
 
   return conversation;
+}
+
+// Prévient tous les participants qu'il y a du nouveau, y compris l'auteur de
+// l'action (pastille « non lu », autres onglets) : leur interface recharge la
+// conversation sans attendre la prochaine actualisation.
+function notifyParticipants(req, conversation) {
+  const io = req.app?.get("io");
+  if (!io) return;
+  conversation.participants.forEach((id) =>
+    io.to(id.toString()).emit("chat-updated", {
+      conversationId: conversation._id.toString(),
+    })
+  );
 }
 
 exports.searchUsers = async (req, res, next) => {
@@ -49,9 +63,9 @@ exports.searchUsers = async (req, res, next) => {
       _id: { $ne: req.user._id },
       isActive: true,
       $or: [
-        { name: { $regex: q, $options: "i" } },
-        { username: { $regex: q, $options: "i" } },
-        { email: { $regex: q, $options: "i" } },
+        { name: contains(q) },
+        { username: contains(q) },
+        { email: contains(q) },
       ],
     })
       .select("name username email avatar")
@@ -77,9 +91,9 @@ exports.listUsers = async (req, res, next) => {
 
     if (q) {
       query.$or = [
-        { name: { $regex: q, $options: "i" } },
-        { username: { $regex: q, $options: "i" } },
-        { email: { $regex: q, $options: "i" } },
+        { name: contains(q) },
+        { username: contains(q) },
+        { email: contains(q) },
       ];
     }
 
@@ -133,7 +147,7 @@ exports.getOrCreateDirectConversation = async (req, res, next) => {
     const otherUserId = ensureObjectId(req.body.userId);
 
     if (otherUserId.toString() === req.user._id.toString()) {
-      const err = new Error("Cannot create conversation with yourself");
+      const err = new Error("Vous ne pouvez pas discuter avec vous-même");
       err.status = 400;
       throw err;
     }
@@ -143,7 +157,7 @@ exports.getOrCreateDirectConversation = async (req, res, next) => {
     );
 
     if (!otherUser || !otherUser.isActive) {
-      const err = new Error("User not found");
+      const err = new Error("Utilisateur introuvable");
       err.status = 404;
       throw err;
     }
@@ -214,9 +228,12 @@ function serializeMessage(message, currentUserId) {
 exports.getMessages = async (req, res, next) => {
   try {
     const conversationId = ensureObjectId(req.params.id);
-    await ensureConversationAccess(conversationId, req.user._id);
+    const conversation = await ensureConversationAccess(
+      conversationId,
+      req.user._id
+    );
 
-    await Message.updateMany(
+    const read = await Message.updateMany(
       {
         conversation: conversationId,
         sender: { $ne: req.user._id },
@@ -227,7 +244,12 @@ exports.getMessages = async (req, res, next) => {
       }
     );
 
-    const limit = Math.min(parseInt(req.query.limit || "50", 10) || 50, 100);
+    if (read.modifiedCount > 0) notifyParticipants(req, conversation);
+
+    const limit = Math.min(
+      Math.max(parseInt(req.query.limit || "50", 10) || 50, 1),
+      100
+    );
     const before = req.query.before ? new Date(req.query.before) : null;
 
     const query = {
@@ -250,7 +272,7 @@ exports.getMessages = async (req, res, next) => {
       .reverse()
       .map((m) => serializeMessage(m, req.user._id));
 
-    return res.json({ messages });
+    return res.json({ messages, hasMore: messagesDesc.length === limit });
   } catch (error) {
     return next(error);
   }
@@ -291,23 +313,32 @@ exports.sendMessage = async (req, res, next) => {
     );
 
     const text = (req.body.text || "").toString().trim();
+    if (text.length > 5000) {
+      const err = new Error("Message trop long (5000 caractères maximum)");
+      err.status = 400;
+      throw err;
+    }
     const rawAttachments = Array.isArray(req.body.attachments)
       ? req.body.attachments
       : [];
 
-    if (!text && rawAttachments.length === 0) {
-      const err = new Error("Message text or attachment is required");
+    // Seuls les fichiers envoyés via /api/chat/upload sont acceptés : bloque les
+    // liens « javascript: » et les adresses externes.
+    const attachments = rawAttachments
+      .slice(0, 10)
+      .map((a) => ({
+        url: String((a && a.url) || "").slice(0, 500),
+        name: String((a && a.name) || "Fichier").slice(0, 255),
+        type: String((a && a.type) || "application/octet-stream").slice(0, 100),
+        size: Math.max(0, Number((a && a.size) || 0) || 0),
+      }))
+      .filter((a) => /^(https?:\/\/[^/]+)?\/uploads\/chat\/[\w.-]+$/i.test(a.url));
+
+    if (!text && attachments.length === 0) {
+      const err = new Error("Écrivez un message ou joignez un fichier");
       err.status = 400;
       throw err;
     }
-
-    // Sanitisation des métadonnées de pièces jointes
-    const attachments = rawAttachments.slice(0, 10).map((a) => ({
-      url: String((a && a.url) || "").slice(0, 500),
-      name: String((a && a.name) || "Fichier").slice(0, 255),
-      type: String((a && a.type) || "application/octet-stream").slice(0, 100),
-      size: Math.max(0, Number((a && a.size) || 0) || 0),
-    }));
 
     const message = await Message.create({
       conversation: conversationId,
@@ -320,6 +351,8 @@ exports.sendMessage = async (req, res, next) => {
     conversation.lastMessage = message._id;
     conversation.lastMessageAt = message.createdAt;
     await conversation.save();
+
+    notifyParticipants(req, conversation);
 
     const populatedMessage = await Message.findById(message._id).populate({
       path: "sender",
@@ -357,14 +390,17 @@ exports.toggleReaction = async (req, res, next) => {
     }
 
     // Seuls les participants de la conversation peuvent réagir
-    await ensureConversationAccess(conversationId, req.user._id);
+    const conversation = await ensureConversationAccess(
+      conversationId,
+      req.user._id
+    );
 
     const message = await Message.findOne({
       _id: messageId,
       conversation: conversationId,
     });
     if (!message) {
-      const err = new Error("Message not found");
+      const err = new Error("Message introuvable");
       err.status = 404;
       throw err;
     }
@@ -382,6 +418,7 @@ exports.toggleReaction = async (req, res, next) => {
     }
 
     await message.save();
+    notifyParticipants(req, conversation);
 
     const updated = await Message.findById(message._id).populate({
       path: "sender",
@@ -414,7 +451,7 @@ exports.deleteMessage = async (req, res, next) => {
       conversation: conversationId,
     });
     if (!message) {
-      const err = new Error("Message not found");
+      const err = new Error("Message introuvable");
       err.status = 404;
       throw err;
     }
@@ -460,6 +497,8 @@ exports.deleteMessage = async (req, res, next) => {
         : conversation.createdAt;
       await conversation.save();
     }
+
+    notifyParticipants(req, conversation);
 
     return res.json({ success: true, message: "Message supprimé" });
   } catch (error) {

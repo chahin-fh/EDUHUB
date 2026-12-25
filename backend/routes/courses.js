@@ -7,6 +7,7 @@ const { monitorOnly } = protectMiddleware;
 const { uploadVideo } = require("../config/cloudinary");
 const { uploadDocument } = require("../config/multer");
 const Course = require("../models/Course");
+const optionalAuth = require("../middleware/optionalAuth");
 const {
   getAllCourses,
   getCourseById: getCourse,
@@ -22,8 +23,8 @@ const {
 } = require("../controllers/courseController");
 
 // Routes publiques
-router.get("/", getAllCourses);
-router.get("/:id([0-9a-fA-F]{24})", getCourse);
+router.get("/", optionalAuth, getAllCourses);
+router.get("/:id([0-9a-fA-F]{24})", optionalAuth, getCourse);
 
 // Téléchargement : réservé aux étudiants inscrits au cours (ou créateur/admin)
 router.get(
@@ -62,14 +63,18 @@ router.post(
     try {
       const course = await Course.findById(req.params.id);
       if (!course) {
-        return res.status(404).json({ message: "Course not found" });
+        return res.status(404).json({ message: "Cours introuvable" });
       }
 
       if (
         course.instructor?.toString() !== req.user._id.toString() &&
         req.user.role !== "admin"
       ) {
-        return res.status(403).json({ message: "Not authorized" });
+        return res.status(403).json({ message: "Vous ne pouvez pas modifier ce cours" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "Aucune vidéo reçue" });
       }
 
       course.previewVideo = req.file.path;
@@ -81,7 +86,8 @@ router.post(
         duration: req.file.duration,
       });
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      console.error("Upload video error:", error);
+      res.status(500).json({ message: "Erreur lors de l'envoi de la vidéo" });
     }
   }
 );

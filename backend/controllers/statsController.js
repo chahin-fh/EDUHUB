@@ -160,12 +160,18 @@ exports.getDashboardStats = async (req, res) => {
   try {
     const userId = req.user._id;
 
-    const [enrollments, conversationsCount] = await Promise.all([
+    const [allEnrollments, conversationsCount] = await Promise.all([
       Enrollment.find({ student: userId })
         .populate("course", "title courseName")
         .sort({ createdAt: -1 }),
       Conversation.countDocuments({ participants: userId }),
     ]);
+
+    // Un cours supprimé laisse une inscription orpheline : on l'ignore
+    const enrollments = allEnrollments.filter((e) => e.course);
+    const completedLessons = enrollments.flatMap((e) =>
+      (e.progress || []).filter((p) => p.completed)
+    );
 
     const enrolledCourses = enrollments.length;
     const studyMinutes = enrollments.reduce(
@@ -188,22 +194,18 @@ exports.getDashboardStats = async (req, res) => {
         )
       : 0;
 
-    // Activité hebdomadaire (7 derniers jours) basée sur les inscriptions
+    // Leçons terminées sur les 7 derniers jours
     const dayNames = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
     const weeklyActivity = [];
     for (let i = 6; i >= 0; i--) {
       const day = new Date();
       day.setDate(day.getDate() - i);
-      const start = new Date(day);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(day);
-      end.setHours(23, 59, 59, 999);
-
-      const cours = await Enrollment.countDocuments({
-        student: userId,
-        createdAt: { $gte: start, $lte: end },
+      weeklyActivity.push({
+        name: dayNames[day.getDay()],
+        lessons: completedLessons.filter(
+          (p) => p.completedAt?.toDateString() === day.toDateString()
+        ).length,
       });
-      weeklyActivity.push({ name: dayNames[day.getDay()], cours });
     }
 
     // Activités récentes de l'utilisateur
@@ -216,7 +218,8 @@ exports.getDashboardStats = async (req, res) => {
         type: "course",
         title: "Nouveau cours suivi",
         description: title,
-        time: timeAgo(e.createdAt || e.enrolledAt),
+        date: e.createdAt || e.enrolledAt,
+        courseId: e.course._id,
       });
     });
 
@@ -227,13 +230,15 @@ exports.getDashboardStats = async (req, res) => {
       recentActivities.push({
         type: "message",
         title: "Message envoyé",
-        description: m.text,
-        time: timeAgo(m.createdAt),
+        description: m.text || "Pièce jointe",
+        date: m.createdAt,
       });
     });
+    recentActivities.sort((a, b) => b.date - a.date);
 
     // Progression par cours (pour la carte "Progression du cours")
     const courseProgress = enrollments.slice(0, 3).map((e) => ({
+      courseId: e.course._id,
       title: e.course?.title || e.course?.courseName || "Cours",
       completionPercentage: e.completionPercentage || 0,
     }));
@@ -243,6 +248,7 @@ exports.getDashboardStats = async (req, res) => {
       stats: {
         enrolledCourses,
         studyHours,
+        completedLessons: completedLessons.length,
         tutors: conversationsCount,
         progression: avgCompletion,
         weeklyActivity,
@@ -259,15 +265,3 @@ exports.getDashboardStats = async (req, res) => {
     });
   }
 };
-
-function timeAgo(dateStr) {
-  if (!dateStr) return "";
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const minutes = Math.floor(diff / 60000);
-  if (minutes < 1) return "À l'instant";
-  if (minutes < 60) return `Il y a ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `Il y a ${hours} h`;
-  const days = Math.floor(hours / 24);
-  return `Il y a ${days} j`;
-}

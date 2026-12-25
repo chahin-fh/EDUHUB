@@ -18,7 +18,7 @@ export function AnimatedSection({
   className = "",
   delay = 0,
   direction = "up",
-  duration = 0.6,
+  duration = 0.4,
   once = true,
 }: AnimatedSectionProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -26,19 +26,19 @@ export function AnimatedSection({
 
   const directionVariants: Record<string, Variants> = {
     up: {
-      hidden: { opacity: 0, y: 40 },
+      hidden: { opacity: 0, y: 14 },
       visible: { opacity: 1, y: 0 },
     },
     down: {
-      hidden: { opacity: 0, y: -40 },
+      hidden: { opacity: 0, y: -14 },
       visible: { opacity: 1, y: 0 },
     },
     left: {
-      hidden: { opacity: 0, x: -40 },
+      hidden: { opacity: 0, x: -14 },
       visible: { opacity: 1, x: 0 },
     },
     right: {
-      hidden: { opacity: 0, x: 40 },
+      hidden: { opacity: 0, x: 14 },
       visible: { opacity: 1, x: 0 },
     },
     none: {
@@ -106,19 +106,19 @@ export function StaggerItem({
 }: StaggerItemProps) {
   const directionVariants: Record<string, Variants> = {
     up: {
-      hidden: { opacity: 0, y: 30 },
+      hidden: { opacity: 0, y: 14 },
       visible: { opacity: 1, y: 0 },
     },
     down: {
-      hidden: { opacity: 0, y: -30 },
+      hidden: { opacity: 0, y: -14 },
       visible: { opacity: 1, y: 0 },
     },
     left: {
-      hidden: { opacity: 0, x: -30 },
+      hidden: { opacity: 0, x: -14 },
       visible: { opacity: 1, x: 0 },
     },
     right: {
-      hidden: { opacity: 0, x: 30 },
+      hidden: { opacity: 0, x: 14 },
       visible: { opacity: 1, x: 0 },
     },
     none: {
@@ -130,7 +130,7 @@ export function StaggerItem({
   return (
     <motion.div
       variants={directionVariants[direction]}
-      transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1.0] }}
+      transition={{ duration: 0.35, ease: [0.25, 0.1, 0.25, 1.0] }}
       className={className}
     >
       {children}
@@ -152,7 +152,7 @@ export function AnimatedCard({
   children,
   className = "",
   delay = 0,
-  hoverScale = true,
+  hoverScale = false,
   hoverLift = true,
   onClick,
 }: AnimatedCardProps) {
@@ -164,7 +164,7 @@ export function AnimatedCard({
       whileHover={
         hoverScale || hoverLift
           ? {
-              ...(hoverLift && { y: -4 }),
+              ...(hoverLift && { y: -2 }),
               ...(hoverScale && { scale: 1.02 }),
             }
           : undefined
@@ -190,10 +190,10 @@ export function PageTransition({
 }: PageTransitionProps) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
-      transition={{ duration: 0.4, ease: [0.25, 0.1, 0.25, 1.0] }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1.0] }}
       className={className}
     >
       {children}

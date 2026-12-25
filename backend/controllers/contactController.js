@@ -6,7 +6,17 @@ const { createTransporter } = require("./authController");
 // @access  Public
 const sendContactMessage = async (req, res) => {
   try {
-    const { name, email, subject, phone, message } = req.body;
+    const [name, email, subject, phone, message] = [
+      "name",
+      "email",
+      "subject",
+      "phone",
+      "message",
+    ].map((key) =>
+      typeof req.body[key] === "string"
+        ? req.body[key].trim().slice(0, key === "message" ? 5000 : 200)
+        : ""
+    );
 
     // Validation
     if (!name || !email || !message) {
@@ -25,11 +35,8 @@ const sendContactMessage = async (req, res) => {
       });
     }
 
-    // Destinataire : CONTACT_EMAIL > EMAIL_USER > email par défaut
-    const recipient =
-      process.env.CONTACT_EMAIL ||
-      process.env.EMAIL_USER ||
-      "malekfhima1@gmail.com";
+    // Destinataire : CONTACT_EMAIL, sinon le compte d'envoi
+    const recipient = process.env.CONTACT_EMAIL || process.env.EMAIL_USER;
 
     const transporter = createTransporter();
     if (!transporter) {
@@ -42,7 +49,7 @@ const sendContactMessage = async (req, res) => {
 
     // Email content
     const mailOptions = {
-      from: process.env.EMAIL_USER,
+      from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
       to: recipient,
       replyTo: email,
       subject: subject
@@ -54,22 +61,16 @@ const sendContactMessage = async (req, res) => {
     // Send email
     await transporter.sendMail(mailOptions);
 
-    console.log("=== EMAIL SENT SUCCESSFULLY ===");
-    console.log("To:", recipient);
-    console.log("From:", email);
-    console.log("Subject:", `New Contact Form Message from ${name}`);
-    console.log("===============================");
-
     res.status(200).json({
       success: true,
-      message: "Message sent successfully! We will get back to you soon.",
+      message: "Message envoyé ! Nous vous répondrons rapidement.",
     });
   } catch (error) {
     console.error("Error sending contact email:", error);
 
     res.status(500).json({
       success: false,
-      message: "Failed to send message. Please try again later.",
+      message: "L'envoi du message a échoué. Réessayez plus tard.",
     });
   }
 };

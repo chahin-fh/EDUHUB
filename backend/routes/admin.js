@@ -1,5 +1,8 @@
 const express = require("express");
 const router = express.Router();
+const { validateIdParam } = require("../utils/helpers");
+
+router.param("id", validateIdParam);
 const protect = require("../middleware/authMiddleware");
 const { adminOnly } = protect;
 const {

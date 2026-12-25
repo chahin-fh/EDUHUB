@@ -1,0 +1,642 @@
+DOCUMENTATION COMPLETE DU PROJET EDUHUB
+=====================================
+
+Date d'analyse : 22 decembre 2026
+Depot : chahin-fh/EDUHUB
+
+1. RESUME DU PROJET
+-------------------
+
+EDUHUB est une application web d'apprentissage et de mise en relation composée :
+- d'un frontend Next.js/React ;
+- d'une API Express ;
+- d'une base MongoDB ;
+- d'un canal temps réel Socket.IO ;
+- d'intégrations optionnelles pour l'email, Cloudinary et Stripe.
+
+Les fonctionnalités visibles dans le code couvrent notamment :
+- l'inscription, la connexion, la vérification d'email et la recuperation de mot de passe ;
+- les profils utilisateurs et moniteurs ;
+- les sujets/matieres ;
+- les cours, modules, lecons, inscriptions et progression ;
+- la recherche de moniteurs et les demandes de mise en relation ;
+- la messagerie et les pieces jointes ;
+- les avis utilisateurs et les avis de cours ;
+- les etablissements ;
+- le tableau de bord, les statistiques et l'administration ;
+- les appels audio/video signes via Socket.IO/WebRTC cote frontend ;
+- les paiements Stripe dans le code, mais désactivés dans les points d'entrée actuels.
+
+2. ARCHITECTURE
+---------------
+
+[Navigateur]
+    |
+    | HTTP/REST, Socket.IO
+    v
+[Frontend Next.js 14] ----> [API Express/Node.js] ----> [MongoDB]
+                                  |
+                                  +--> SMTP/Nodemailer
+                                  +--> Cloudinary
+                                  +--> Stripe (code actuellement déconnecté)
+                                  +--> Systeme de fichiers /uploads
+
+Backend :
+- serveur Express sur le port 5000 par défaut ;
+- HTTP + Socket.IO dans le même processus ;
+- Mongoose pour MongoDB ;
+- JWT pour l'authentification HTTP ;
+- Passport et express-session également configurés ;
+- Helmet, CORS et limitation de debit via les middlewares de sécurité.
+
+Frontend :
+- Next.js 14 avec App Router ;
+- React 18 ;
+- TypeScript ;
+- Tailwind CSS ;
+- composants Radix UI/Primitives ;
+- contexte d'authentification localStorage ;
+- appels HTTP Axios/fetch selon les pages ;
+- Socket.IO Client pour le temps réel.
+
+Docker Compose :
+- mongo:7, volume persistant mongo_data ;
+- backend construit depuis backend/Dockerfile ;
+- frontend construit depuis frontend/Dockerfile ;
+- ports locaux : MongoDB 27017, backend 5000, frontend 3000.
+
+3. ARBORESCENCE PRINCIPALE
+--------------------------
+
+/
+├── backend/
+│   ├── config/       Configuration Passport, email, Cloudinary, Stripe, Multer
+│   ├── controllers/  Logique metier des domaines
+│   ├── middleware/   Authentification, rôles, email, inscription, validation, sécurité
+│   ├── models/       Modèles Mongoose
+│   ├── routes/       Declaration des routes Express
+│   ├── scripts/      Migration, initialisation et utilitaires
+│   ├── tests/        Tests natifs Node.js
+│   ├── uploads/      Fichiers locaux téléversés
+│   ├── index.js      Entrée principale du serveur
+│   └── package.json
+├── frontend/
+│   ├── app/          Pages Next.js App Router
+│   ├── components/   Composants applicatifs et bibliothèque UI
+│   ├── contexts/     Contexte d'authentification
+│   ├── hooks/        Hooks React
+│   ├── lib/          Configuration API et utilitaires
+│   ├── public/       Ressources statiques
+│   ├── src/          Composants, configuration et utilitaires secondaires
+│   └── package.json
+└── docker-compose.yml
+
+4. INSTALLATION
+---------------
+
+Prerequis locaux :
+- Node.js 20 recommandé ;
+- npm ;
+- MongoDB local ou MongoDB accessible via URI ;
+- Docker et Docker Compose pour l'installation containerisee.
+
+Option A - Docker Compose :
+
+1. Copiez backend/.env.example vers backend/.env.
+2. Renseignez les secrets et services externes.
+3. Depuis la racine :
+
+   docker compose up --build
+
+4. Accès par défaut :
+- frontend : http://localhost:3000 ;
+- backend : http://localhost:5000 ;
+- MongoDB : localhost:27017.
+
+Compose donne au backend MONGODB_URI=mongodb://mongo:27017/eduhub.
+Le frontend reçoit NEXT_PUBLIC_API_BASE=http://backend:5000, qui est résolu dans
+le navigateur lorsqu'il est utilise comme URL publique ; cette valeur peut ne pas
+être atteignable depuis le navigateur hôte. Pour un usage local hors proxy/reseau
+de Docker, utiliser plutôt http://localhost:5000 côté navigateur.
+
+Option B - execution locale :
+
+Terminal 1 :
+
+cd backend
+npm ci
+cp .env.example .env
+# Renseigner .env
+npm run dev
+
+Terminal 2 :
+
+cd frontend
+npm ci
+npm run dev
+
+Sans MongoDB local, configurez MONGODB_URI vers une instance MongoDB distante.
+
+5. VARIABLES D'ENVIRONNEMENT
+----------------------------
+
+Ne commitez jamais backend/.env ni ses secrets réels.
+
+Backend :
+- PORT : port HTTP (5000 par défaut).
+- NODE_ENV : environnement d'exécution.
+- MONGODB_URI : URI principale MongoDB.
+- MONGO_URL : URI secondaire reconnue par index.js.
+- JWT_SECRET : clé de signature des jetons JWT.
+- SESSION_SECRET : secret express-session/Passport.
+- FRONTEND_URL : URL autorisée/utilisee pour les liens de retour.
+- EMAIL_HOST, EMAIL_PORT : serveur SMTP.
+- EMAIL_USER, EMAIL_PASS : identifiants SMTP.
+- EMAIL_FROM : expéditeur des emails.
+- CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET :
+  configuration Cloudinary.
+- STRIPE_SECRET_KEY : cle Stripe serveur.
+- STRIPE_WEBHOOK_SECRET : secret de signature des webhooks.
+- STRIPE_CURRENCY : devise (eur par défaut selon .env.example).
+
+Frontend :
+- NEXT_PUBLIC_API_BASE : URL publique de l'API, http://localhost:5000 en local
+  lorsqu'elle n'est pas définie par l'application.
+- NEXT_TELEMETRY_DISABLED : désactive la télémétrie Next.js dans Docker.
+
+Remarque : backend index.js charge backend/.env avec override=true. Docker Compose
+utilise egalement env_file puis certaines valeurs environnement peuvent être
+prioritaires selon le comportement du runtime.
+
+6. DEMARRAGE DU BACKEND
+-----------------------
+
+Le backend charge dotenv depuis backend/.env, configure Passport, Helmet/CORS,
+les sessions Express, Socket.IO, puis tente les URI MongoDB dans cet ordre :
+1. MONGODB_URI ;
+2. MONGO_URL ;
+3. mongodb://localhost:27017/EDUHUB.
+
+Après connexion, il monte les routes API, sert /uploads en fichiers statiques,
+ecoute sur PORT puis fournit :
+- GET / : { message: "API is running", status: "ok" } ;
+- gestionnaire d'erreur global ;
+- reponse JSON 404 pour les routes inexistantes.
+
+Socket.IO :
+- connection : journalise les nouvelles connexions ;
+- join : rejoint une room identifiee par userId ;
+- call-user : envoie incoming-call ;
+- accept-call : envoie call-accepted ;
+- end-call : envoie call-ended ;
+- ice-candidate : echange les candidats ICE ;
+- call-declined/call-busy : notifient l'interlocuteur.
+
+7. AUTHENTIFICATION ET AUTORISATION
+-----------------------------------
+
+L'API utilise principalement deux couches :
+- middleware authMiddleware pour JWT et rôles ;
+- middleware auth utilise par certaines routes cours.
+
+protect charge le token et l'utilisateur associe. adminOnly restreint aux rôles
+admin. monitorOnly restreint aux moniteurs/admins selon l'implementation des
+middlewares. requireEmailVerification impose la verification d'adresse email.
+
+Le frontend stocke authToken et user dans localStorage. AuthContext verifie la
+forme du JWT (trois parties) et sa date d'expiration sans vérification cryptographique
+côté navigateur ; l'autorisation definitive doit toujours être appliquée par l'API.
+
+Rôles utilises dans le modèle :
+- user ;
+- admin ;
+- moniteur via le booléen isMonitor et monitorProfile.
+
+8. MODELES DE DONNEES
+---------------------
+
+User
+- identité : username, name, email, password ;
+- rôle : role, isMonitor, isActive ;
+- profil : avatar, bio, prénom, nom, téléphone, naissance, ville, pays,
+  github, linkedin ;
+- objectifs d'apprentissage ;
+- monitorProfile : expertises, verification, note, nombre d'avis, cours créés ;
+- disponibilités ;
+- verification email et jetons de réinitialisation ;
+- timestamps Mongoose.
+
+Subject
+- name, category, slug.
+
+Course
+- titre, slug, description, instructeur, image, vidéo de prévisualisation ;
+- prix, remise, devise, catégorie, sous-catégorie, tags ;
+- niveau, langue ;
+- modules contenant leçons (type, contenu, vidéo, durée, ordre, ressources) ;
+- durée, prerequis, acquis, public cible ;
+- nombre d'inscrits, note, nombre d'avis ;
+- statut, publication, certificat ;
+- champs PDF/courseName pour l'upload de document.
+
+Enrollment
+- étudiant, cours, statut de paiement, montant, méthode et transaction ;
+- progression par module/leçon, pourcentage de completion ;
+- statut d'inscription, certificat, dates d'inscription/accès/completion/expiration.
+
+MatchRequest
+- demandeur, mentor, sujet, statut, message, conversation optionnelle.
+
+Conversation / Message
+- conversation directe ou groupe, participants, dernier message/date ;
+- texte, pieces jointes, utilisateurs ayant lu, reactions emoji.
+
+Review
+- from, to, subject, matchRequest, note et commentaire.
+
+CourseReview
+- course, user, note et commentaire.
+
+Establishment
+- nom, type, adresse, contact, description, logo, images, programmes,
+  équipements, accréditation, réseaux sociaux, notes, avis et indicateurs.
+
+9. POINTS D'ENTREE API
+----------------------
+
+La base est /api. Les routes ci-dessous sont celles actuellement montées dans
+backend/index.js.
+
+Authentification (/api/auth)
+- POST /inscription
+- POST /connexion
+- GET /users/count (protégé, admin)
+- POST /forgot-password
+- POST /reset-password
+- GET /verify-email/:token
+- POST /resend-verification
+- GET /me
+
+Sujets (/api/subjects)
+- GET /
+- POST / (admin)
+- PUT /:id (admin)
+- DELETE /:id (admin)
+
+Cours (/api/courses)
+- GET /
+- GET /:id
+- GET /:id/download
+- POST /upload
+- POST /:id/enroll
+- GET /my/enrolled
+- PATCH /:id/progress
+- GET /instructor/my-courses
+- POST / (création moniteur)
+- PATCH /:id
+- DELETE /:id
+- upload vidéo/PDF via les routes configurées selon le contrôleur
+
+Etablissements (/api/establishments)
+- GET /
+- GET /stats (admin)
+- GET /:id
+- POST /:id/reviews
+- POST / (admin)
+- PUT /:id (admin)
+- DELETE /:id (admin)
+
+Moniteurs (/api/mentors)
+- GET /
+- GET /:id
+
+Monitor (/api/monitor)
+- GET /stats
+- POST /toggle
+- PUT /profile
+- GET /all
+- GET /:id
+
+Utilisateurs (/api/users)
+- PUT /profile
+- GET /profile
+
+Liste utilisateurs (/api/usersList)
+- GET /public
+- GET / (admin)
+- GET /stats (admin)
+- GET /:id
+- GET /all-users (admin)
+
+Contact (/api/contact)
+- POST /
+
+Chat (/api/chat)
+- POST /upload
+- GET /users/search
+- GET /users
+- GET /conversations
+- POST /conversations
+- GET /conversations/:id/messages
+- POST /conversations/:id/messages
+- DELETE /conversations/:conversationId/messages/:messageId
+- routes de reactions selon chat.js
+
+Matching (/api/matching)
+- GET /subjects
+- GET /find
+- GET /requests
+- POST /request
+- routes de réponse aux demandes selon matching.js
+
+Avis utilisateurs (/api/reviews)
+- POST /
+- GET /mine
+- GET /user/:userId
+- DELETE /:id
+
+Avis cours (/api/course-reviews)
+- GET /mine/:courseId
+- GET /:courseId
+- POST /
+- PATCH /:id
+- DELETE /:id
+
+Statistiques (/api/stats)
+- GET /home
+- GET /admin
+- GET /dashboard
+
+Administration (/api/admin)
+- GET /users/:id
+- PATCH /users/:id
+- DELETE /users/:id
+- GET /reviews
+- DELETE /reviews/:id
+- GET /activity
+
+Paiements
+- backend/routes/payment.js, le controleur et le test existent, mais la route
+  n'est pas montée dans backend/index.js et le webhook est commenté.
+- Les boutons/pages frontend de paiement peuvent donc être non opérationnels ou
+  dépendre d'une ancienne partie de l'application.
+
+Pour les paramètres précis, corps JSON attendus, règles de validation et réponses,
+consulter les contrôleurs correspondants. Les noms ci-dessus donnent le montage
+actuel des routes.
+
+10. FRONTEND
+------------
+
+Mise en page globale :
+- Sidebar comme navigation principale ;
+- contenu principal decale sur desktop ;
+- AuthProvider ;
+- ThemeProvider ;
+- ChatWidget ;
+- toaster/notifications ;
+- analytics Vercel.
+
+Pages App Router presentes :
+- / : accueil ;
+- /apprendre : parcours ou catalogue d'apprentissage ;
+- /connexion ;
+- /inscription ;
+- /mot-de-passe-oublie ;
+- /reset-password/[token] ;
+- /verify-email/[token] ;
+- /resend-verification ;
+- /dashboard ;
+- /cours ;
+- /cours/[id] ;
+- /cours/upload ;
+- /mentors ;
+- /moniteurs ;
+- /demandes ;
+- /messages ;
+- /users ;
+- /users/[id] ;
+- /profile ;
+- /settings ;
+- /paiements ;
+- /admin ;
+- /admin/settings ;
+- /contact ;
+- /conditions ;
+- /privacy.
+
+Composants applicatifs principaux :
+- navigation/sidebar/utilisateur ;
+- cartes/grilles de mentors ;
+- sujets et filtres ;
+- dashboard/charts ;
+- gestionnaires d'administration ;
+- widget de chat ;
+- appels WebRTC ;
+- dialogue de paiement ;
+- verification d'email ;
+- theme, sections animees, liens sociaux.
+
+Bibliothèque UI :
+de nombreux composants shadcn/Radix sont dans components/ui :
+accordéon, alertes, avatar, boutons, cartes, calendrier, dialogue, menu,
+pagination, tableaux, onglets, toast, tooltip, etc.
+
+11. STOCKAGE DES FICHiers
+-------------------------
+
+backend/uploads contient des sous-dossiers :
+- avatars ;
+- chat ;
+- documents.
+
+Les routes statiques /uploads servent les fichiers. backend/config/multer.js
+configure les transferts locaux et les limites/types selon les usages. Cloudinary
+est configure pour certains medias.
+
+La securite et l'authentification des fichiers sensibles doivent être vérifiées
+avant exposition publique : les routes de téléchargement cours utilisent des
+controles d'inscription.
+
+12. EMAIL
+---------
+
+backend/config/email.js configure Nodemailer depuis les variables EMAIL_*.
+backend/config/emailTemplates.js contient les templates.
+Les emails couvrent notamment :
+- verification d'adresse ;
+- mot de passe oublié ;
+- contact.
+
+Sans SMTP valide, ces fonctions échoueront ou nécessiteront une infrastructure
+de test locale.
+
+13. CLOUDINARY
+--------------
+
+backend/config/cloudinary.js configure les téléchargements distants. Les noms
+de variables attendus sont CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY,
+CLOUDINARY_API_SECRET. Vérifiez les configurations spécifiques de Multer/Cloudinary
+avant de changer les dossiers ou transformations.
+
+14. PAIEMENTS (ETAT ACTUEL)
+---------------------------
+
+Stripe est present dans les dépendances et configurations, ainsi que
+backend/routes/payment.js, backend/controllers/paymentController.js,
+backend/config/stripe.js et les composants/pages frontend de paiement.
+
+Cependant :
+- la montée /api/payment est commentée dans backend/index.js ;
+- la route webhook Stripe est commentée ;
+- plusieurs restrictions d'accès liées au paiement sont commentées ;
+- les tests payment.test.js sont eux-mêmes majoritairement commentés ;
+- la partie est donc désactivée/non testable dans l'état actuel.
+
+Toute remise en service nécessite une revue complète de la configuration webhook,
+du raw body, des signatures, de l'idempotence, des statuts d'inscription et des
+routes frontend.
+
+15. SCRIPTS BACKEND
+-------------------
+
+- scripts/check-users.js : inspection/utilitaires utilisateurs ;
+- scripts/create-superuser.js : création d'un superutilisateur ;
+- scripts/migrate-course-currency.js : migration de devise cours ;
+- scripts/migrate-course-text-index.js : migration d'index texte cours ;
+- scripts/resetDatabase.js : réinitialisation de base ;
+- scripts/test-chat-api.js : test manuel/API du chat.
+
+Utilisez les scripts qui modifient ou réinitialisent les données avec prudence,
+sur une base de développement dédiée.
+
+16. TESTS
+---------
+
+Backend :
+npm test
+
+Les tests utilisent node --test "tests/*.test.js".
+- auth.test.js : chemins d'inscription/authentification avec modèles mockés ;
+- middleware.test.js : JWT, rôles admin/monitor ;
+- payment.test.js : désactivé/commenté avec la partie paiements.
+
+Les tests backend ne nécessitent pas normalement MongoDB dans leurs chemins mockés,
+mais ils peuvent dépendre des modules réellement chargés.
+
+Frontend :
+- npm run lint ;
+- npm run build ;
+- npm run start après build.
+
+Il n'y a pas de suite Jest/Vitest frontend explicite dans les scripts actuels.
+
+17. SECURITE ET POINTS D'ATTENTION
+-----------------------------------
+
+À vérifier avant production :
+- remplacer tous les secrets backend/.env.example ;
+- ne pas committer backend/.env ;
+- vérifier les limitations CORS et FRONTEND_URL ;
+- valider les autorisations côté serveur sur chaque route sensible ;
+- ne pas considérer la validation JWT côté AuthContext comme une sécurité serveur ;
+- définir les options de cookies/session sécurisées en HTTPS ;
+- restreindre Helmet/CORS/rate limiting selon le déploiement ;
+- contrôler les téléversements : taille, type MIME, extension, stockage et antivirus ;
+- nettoyer les anciens fichiers/avatars sensibles ;
+- protéger les scripts de réinitialisation ;
+- réactiver et auditer Stripe avant usage réel ;
+- gérer les logs afin d'éviter mots de passe, jetons et PII ;
+- utiliser HTTPS et des secrets externes gérés ;
+- revoir les dépendances avec npm audit ;
+- éviter d'exposer une API MongoDB directe depuis le frontend.
+
+18. LIMITES ET PARTICULARITES OBSERVEES
+--------------------------------------
+
+- Plusieurs sections paiement sont commentées.
+- Il existe des fichiers navigation.tsx.bak et des composants dupliqués entre
+  components/ et src/components/.
+- Plusieurs lockfiles frontend sont présents (package-lock.json et pnpm-lock.yaml).
+- frontend/package-lock.json est marqué modifié dans l'etat Git observe.
+- L'image Docker frontend utilise npm ci tandis qu'un pnpm-lock.yaml est aussi present.
+- backend/.env existe localement ; il ne faut pas le publier ni y placer des valeurs réelles.
+- NEXT_PUBLIC_API_BASE=http://backend:5000 dans Compose n'est pas idéal pour un
+  navigateur hôte et peut nécessiter une URL accessible depuis le navigateur ou
+  une configuration de proxy/reverse-proxy.
+- Certains chemins frontend peuvent supposer des pages ou API historiques.
+- Le modèle Course a des champs et statuts potentiellement redondants/anciens.
+- Passport est initialise mais une grande partie de l'auth HTTP semble utiliser JWT.
+
+19. COMMANDES UTILES
+--------------------
+
+Backend :
+cd backend
+npm run dev
+npm start
+npm test
+
+Frontend :
+cd frontend
+npm run dev
+npm run lint
+npm run build
+npm start
+
+Docker :
+docker compose up --build
+docker compose down
+docker compose down -v     # supprime aussi le volume mongo_data : donnees détruites
+docker compose logs -f backend
+docker compose logs -f frontend
+
+20. GUIDE DE DEMARRAGE RAPIDE DEVELOPPEUR
+-----------------------------------------
+
+1. Démarrer MongoDB (Docker ou local).
+2. Copier backend/.env.example vers backend/.env.
+3. Définir au minimum MONGODB_URI, JWT_SECRET, SESSION_SECRET.
+4. Lancer npm run dev dans backend.
+5. Définir NEXT_PUBLIC_API_BASE=http://localhost:5000 pour le frontend local.
+6. Lancer npm run dev dans frontend.
+7. Ouvrir http://localhost:3000.
+8. Créer un compte puis vérifier les routes/elements correspondant à votre usage.
+9. Pour les emails ou Cloudinary, renseigner les services externes correspondants.
+
+21. DEPENDANCES PRINCIPALES
+---------------------------
+
+Backend :
+- express, mongoose, jsonwebtoken, bcryptjs ;
+- cors, helmet, express-rate-limit, express-session, passport ;
+- socket.io ;
+- multer, multer-storage-cloudinary, cloudinary ;
+- nodemailer ;
+- stripe ;
+- express-validator.
+
+Frontend :
+- next, react, react-dom ;
+- axios ;
+- socket.io-client ;
+- tailwindcss ;
+- Radix UI ;
+- framer-motion ;
+- recharts ;
+- react-hook-form, zod ;
+- next-themes ;
+- lucide-react.
+
+22. DOCUMENTATION SUPPLEMENTaire
+--------------------------------
+
+Pour maintenir ce document :
+- mettre à jour les montages de routes lorsque backend/index.js change ;
+- mettre à jour les modèles lorsque les schémas Mongoose changent ;
+- mettre à jour les variables d'environnement avec backend/.env.example ;
+- ajouter les nouvelles pages frontend ;
+- documenter les changements Stripe avant toute réactivation ;
+- ajouter des tests pour les comportements critiques.
+
+FIN DE LA DOCUMENTATION

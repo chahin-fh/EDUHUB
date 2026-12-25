@@ -65,13 +65,13 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 const CATEGORY_CHIP_STYLES: Record<string, string> = {
-  "Sciences": "bg-emerald-100 text-emerald-700 hover:bg-emerald-200",
-  "Mathématiques": "bg-blue-100 text-blue-700 hover:bg-blue-200",
-  "Langues": "bg-violet-100 text-violet-700 hover:bg-violet-200",
-  "Technologie": "bg-cyan-100 text-cyan-700 hover:bg-cyan-200",
-  "Arts": "bg-pink-100 text-pink-700 hover:bg-pink-200",
-  "Sport": "bg-orange-100 text-orange-700 hover:bg-orange-200",
-  "Histoire": "bg-amber-100 text-amber-700 hover:bg-amber-200",
+  "Sciences": "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15",
+  "Mathématiques": "bg-primary/10 text-link hover:bg-primary/10",
+  "Langues": "bg-violet-500/15 text-violet-700 dark:text-violet-300 hover:bg-violet-500/15",
+  "Technologie": "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/15",
+  "Arts": "bg-pink-500/15 text-pink-700 dark:text-pink-300 hover:bg-pink-500/15",
+  "Sport": "bg-orange-500/15 text-orange-700 dark:text-orange-300 hover:bg-orange-500/15",
+  "Histoire": "bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15",
   "Géographie": "bg-lime-100 text-lime-700 hover:bg-lime-200",
 };
 
@@ -94,8 +94,8 @@ function getCategoryGradient(category?: string) {
 }
 
 function getCategoryChip(category?: string) {
-  if (!category) return "bg-gray-100 text-gray-600 hover:bg-gray-200";
-  return CATEGORY_CHIP_STYLES[category] || "bg-gray-100 text-gray-600 hover:bg-gray-200";
+  if (!category) return "bg-muted text-muted-foreground hover:bg-accent";
+  return CATEGORY_CHIP_STYLES[category] || "bg-muted text-muted-foreground hover:bg-accent";
 }
 
 export default function SubjectManager() {
@@ -308,7 +308,7 @@ export default function SubjectManager() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-10 w-10 animate-spin text-blue-600" />
+        <Loader2 className="h-10 w-10 animate-spin text-link" />
       </div>
     );
   }
@@ -319,12 +319,12 @@ export default function SubjectManager() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <div className="flex items-center gap-3 mb-1">
-            <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-600 to-purple-600 shadow-lg shadow-blue-200">
+            <div className="p-2.5 rounded-xl bg-primary shadow-sm">
               <Layers className="h-5 w-5 text-white" />
             </div>
-            <h2 className="text-2xl font-bold text-gray-900">Gestion des Matières</h2>
+            <h2 className="text-2xl font-bold text-foreground">Matières</h2>
           </div>
-          <p className="text-gray-500 ml-[52px]">Gérer toutes les matières disponibles sur la plateforme</p>
+          <p className="text-muted-foreground ml-[52px]">Les matières proposées aux étudiants et aux mentors.</p>
         </div>
         <Dialog
           open={isDialogOpen}
@@ -337,7 +337,7 @@ export default function SubjectManager() {
             <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
               <Button
                 onClick={openAddDialog}
-                className="gap-2 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 rounded-xl shadow-lg shadow-blue-200"
+                className="gap-2 bg-primary hover:bg-primary/90 rounded-xl shadow-sm"
               >
                 <Plus className="h-4 w-4" />
                 Ajouter une matière
@@ -346,7 +346,7 @@ export default function SubjectManager() {
           </DialogTrigger>
           <DialogContent className="max-w-lg rounded-2xl p-0 overflow-hidden">
             {/* Bandeau dégradé */}
-            <div className="relative overflow-hidden bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 px-6 pt-6 pb-7 text-white">
+            <div className="relative overflow-hidden bg-primary px-6 pt-6 pb-7 text-white">
               <div className="absolute -top-16 -right-16 w-48 h-48 bg-white/10 rounded-full blur-2xl" />
               <div className="absolute -bottom-20 -left-10 w-44 h-44 bg-white/10 rounded-full blur-2xl" />
               <div className="relative">
@@ -376,13 +376,13 @@ export default function SubjectManager() {
                 <motion.div
                   initial={{ opacity: 0, scale: 0.97 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="rounded-2xl border border-gray-200 bg-gray-50/80 p-4 flex items-center gap-4"
+                  className="rounded-2xl border border-border bg-muted p-4 flex items-center gap-4"
                 >
                   <div className={cn("w-12 h-12 rounded-xl bg-gradient-to-br flex items-center justify-center text-white text-lg font-bold shrink-0", previewGradient)}>
                     {previewName.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-gray-900 truncate">{previewName}</p>
+                    <p className="font-semibold text-foreground truncate">{previewName}</p>
                     <div className="flex items-center gap-2 mt-1">
                       {previewCategory ? (
                         <span className={cn("inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full", getCategoryChip(previewCategory))}>
@@ -390,7 +390,7 @@ export default function SubjectManager() {
                           {previewCategory}
                         </span>
                       ) : (
-                        <span className="text-xs text-gray-400">Aucune catégorie sélectionnée</span>
+                        <span className="text-xs text-muted-foreground">Aucune catégorie sélectionnée</span>
                       )}
                     </div>
                   </div>
@@ -399,14 +399,14 @@ export default function SubjectManager() {
               )}
 
               {!editingSubject && (
-                <div className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 border border-gray-200 px-4 py-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl bg-muted border border-border px-4 py-3">
                   <div className="flex items-center gap-3">
-                    <ListChecks className="h-4 w-4 text-blue-600" />
+                    <ListChecks className="h-4 w-4 text-link" />
                     <div>
-                      <Label htmlFor="bulkMode" className="text-sm font-medium text-gray-700 cursor-pointer">
+                      <Label htmlFor="bulkMode" className="text-sm font-medium text-foreground/80 cursor-pointer">
                         Ajout multiple
                       </Label>
-                      <p className="text-xs text-gray-400">Ajoutez plusieurs matières d&apos;un coup</p>
+                      <p className="text-xs text-muted-foreground">Ajoutez plusieurs matières d&apos;un coup</p>
                     </div>
                   </div>
                   <Switch
@@ -423,13 +423,13 @@ export default function SubjectManager() {
                     <Label htmlFor="bulkNames">
                       Noms des matières <span className="text-red-500">*</span>
                     </Label>
-                    <p className="text-xs text-gray-500">Entrez un nom par ligne</p>
+                    <p className="text-xs text-muted-foreground">Entrez un nom par ligne</p>
                     <textarea
                       id="bulkNames"
                       value={bulkNames}
                       onChange={(e) => setBulkNames(e.target.value)}
                       rows={5}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none text-sm"
+                      className="w-full px-3 py-2 border border-border rounded-xl focus:outline-none focus:ring-2 resize-none text-sm"
                       placeholder={`Mathématiques\nPhysique\nChimie\nBiologie\nInformatique`}
                       required
                     />
@@ -441,7 +441,7 @@ export default function SubjectManager() {
                               key={`${n}-${i}`}
                               initial={{ opacity: 0, scale: 0.8 }}
                               animate={{ opacity: 1, scale: 1 }}
-                              className="inline-flex items-center gap-1 text-xs bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-full"
+                              className="inline-flex items-center gap-1 text-xs bg-primary/5 text-link border border-primary/20 px-2 py-0.5 rounded-full"
                             >
                               <Check className="h-3 w-3" />
                               {n}
@@ -449,7 +449,7 @@ export default function SubjectManager() {
                           ))}
                         </AnimatePresence>
                         {bulkNameList.length > 12 && (
-                          <span className="text-xs text-gray-400 self-center">
+                          <span className="text-xs text-muted-foreground self-center">
                             +{bulkNameList.length - 12} autres
                           </span>
                         )}
@@ -468,7 +468,7 @@ export default function SubjectManager() {
                             "text-xs font-medium px-3 py-1.5 rounded-full border transition-all",
                             formData.category === cat
                               ? cn("border-transparent", getCategoryChip(cat))
-                              : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                              : "border-border text-muted-foreground hover:bg-muted"
                           )}
                         >
                           {cat}
@@ -479,7 +479,7 @@ export default function SubjectManager() {
                       id="bulkCategory"
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="rounded-xl border-gray-200"
+                      className="rounded-xl border-border"
                       placeholder="ou écrivez votre propre catégorie..."
                     />
                   </div>
@@ -496,7 +496,7 @@ export default function SubjectManager() {
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       required
                       autoFocus
-                      className="rounded-xl border-gray-200 focus:border-blue-500 text-base"
+                      className="rounded-xl border-border text-base"
                       placeholder="ex: Mathématiques"
                     />
                   </div>
@@ -512,7 +512,7 @@ export default function SubjectManager() {
                             "text-xs font-medium px-3 py-1.5 rounded-full border transition-all",
                             formData.category === cat
                               ? cn("border-transparent", getCategoryChip(cat))
-                              : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                              : "border-border text-muted-foreground hover:bg-muted"
                           )}
                         >
                           {cat}
@@ -523,7 +523,7 @@ export default function SubjectManager() {
                       id="category"
                       value={formData.category}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="rounded-xl border-gray-200"
+                      className="rounded-xl border-border"
                       placeholder="ou écrivez votre propre catégorie..."
                     />
                   </div>
@@ -538,7 +538,7 @@ export default function SubjectManager() {
                     setIsDialogOpen(false);
                     resetForm();
                   }}
-                  className="rounded-xl border-gray-200"
+                  className="rounded-xl border-border"
                 >
                   Annuler
                 </Button>
@@ -546,7 +546,7 @@ export default function SubjectManager() {
                   <Button
                     type="submit"
                     disabled={saving}
-                    className="rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 gap-2"
+                    className="rounded-xl bg-primary hover:bg-primary/90 gap-2"
                   >
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                     {editingSubject ? "Modifier" : bulkMode ? "Ajouter tout" : "Ajouter"}
@@ -561,15 +561,15 @@ export default function SubjectManager() {
       {/* Search & Stats */}
       <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
         <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Rechercher une matière..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 rounded-xl border-gray-200 focus:border-blue-500"
+            className="pl-10 rounded-xl border-border"
           />
         </div>
-        <div className="flex items-center gap-2 text-sm text-gray-500 bg-white/80 px-4 py-2 rounded-xl border border-gray-200">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground bg-card px-4 py-2 rounded-xl border border-border">
           <BookOpen className="h-4 w-4" />
           <span>
             {filteredSubjects.length} / {subjects.length} matière(s)
@@ -585,8 +585,8 @@ export default function SubjectManager() {
             className={cn(
               "text-xs font-medium px-3 py-1.5 rounded-full border transition-all",
               !activeCategory
-                ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white border-transparent shadow-sm"
-                : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                ? "bg-primary text-white border-transparent shadow-sm"
+                : "border-border text-muted-foreground hover:bg-muted"
             )}
           >
             Toutes ({subjects.length})
@@ -599,7 +599,7 @@ export default function SubjectManager() {
                 "text-xs font-medium px-3 py-1.5 rounded-full border transition-all",
                 activeCategory === cat
                   ? cn("border-transparent", getCategoryChip(cat), "shadow-sm")
-                  : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                  : "border-border text-muted-foreground hover:bg-muted"
               )}
             >
               {cat} ({subjects.filter((s) => (s.category || "Non catégorisé") === cat).length})
@@ -615,22 +615,22 @@ export default function SubjectManager() {
             key="empty"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="text-center py-16 bg-white/50 rounded-2xl border border-dashed border-gray-200"
+            className="text-center py-16 bg-card rounded-2xl border border-dashed border-border"
           >
-            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <BookOpen className="h-8 w-8 text-gray-400" />
+            <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
+              <BookOpen className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">
+            <h3 className="text-lg font-semibold text-foreground mb-2">
               {searchTerm || activeCategory ? "Aucune matière trouvée" : "Aucune matière"}
             </h3>
-            <p className="text-gray-500 mb-6">
+            <p className="text-muted-foreground mb-6">
               {searchTerm || activeCategory
                 ? "Essayez de modifier votre recherche ou vos filtres"
                 : "Commencez par ajouter votre première matière"}
             </p>
             <Button
               onClick={openAddDialog}
-              className="gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600"
+              className="gap-2 rounded-xl bg-primary"
             >
               <Plus className="h-4 w-4" />
               Ajouter une matière
@@ -644,8 +644,8 @@ export default function SubjectManager() {
                   <div className={cn("p-1.5 rounded-lg bg-gradient-to-br", getCategoryGradient(category))}>
                     <FolderOpen className="h-4 w-4 text-white" />
                   </div>
-                  <h3 className="text-lg font-semibold text-gray-800">{category}</h3>
-                  <Badge variant="secondary" className="rounded-full bg-gray-100 text-gray-600">
+                  <h3 className="text-lg font-semibold text-foreground">{category}</h3>
+                  <Badge variant="secondary" className="rounded-full bg-muted text-muted-foreground">
                     {groupedSubjects[category].length}
                   </Badge>
                 </div>
@@ -653,8 +653,7 @@ export default function SubjectManager() {
                   {groupedSubjects[category].map((subject) => (
                     <StaggerItem key={subject._id}>
                       <AnimatedCard>
-                        <Card className="group bg-white/90 backdrop-blur-sm border border-gray-200/80 hover:shadow-xl transition-all duration-300 rounded-2xl overflow-hidden hover:-translate-y-1 h-full">
-                          <div className={cn("absolute top-0 right-0 w-24 h-24 rounded-bl-full bg-gradient-to-br opacity-5 group-hover:opacity-15 transition-opacity", getCategoryGradient(subject.category))} />
+                        <Card className="group bg-card backdrop-blur-sm border border-border hover:shadow-md transition-all duration-300 rounded-2xl overflow-hidden hover:-translate-y-1 h-full">
                           <CardHeader className="pb-2">
                             <div className="flex justify-between items-start">
                               <div className="flex items-center gap-3">
@@ -665,7 +664,7 @@ export default function SubjectManager() {
                                   <CardTitle className="text-base">{subject.name}</CardTitle>
                                   {subject.createdAt && (
                                     <CardDescription className="text-xs mt-0.5">
-                                      Ajouté {timeAgo(subject.createdAt)}
+                                      {timeAgo(subject.createdAt)}
                                     </CardDescription>
                                   )}
                                 </div>
@@ -680,25 +679,25 @@ export default function SubjectManager() {
                                   {subject.category}
                                 </span>
                                 {subject.slug && (
-                                  <code className="bg-gray-100 px-1.5 py-0.5 rounded text-[10px] text-gray-500">
+                                  <code className="bg-muted px-1.5 py-0.5 rounded text-[10px] text-muted-foreground">
                                     {subject.slug}
                                   </code>
                                 )}
                               </div>
                             ) : (
                               subject.slug && (
-                                <code className="bg-gray-100 px-1.5 py-0.5 rounded text-[10px] text-gray-500 mb-3 inline-block">
+                                <code className="bg-muted px-1.5 py-0.5 rounded text-[10px] text-muted-foreground mb-3 inline-block">
                                   {subject.slug}
                                 </code>
                               )
                             )}
-                            <div className="flex items-center gap-2 pt-3 border-t border-gray-100">
+                            <div className="flex items-center gap-2 pt-3 border-t border-border">
                               <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.95 }}>
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   onClick={() => handleEdit(subject)}
-                                  className="gap-1.5 rounded-xl border-gray-200 hover:border-blue-300 hover:bg-blue-50 text-xs h-8"
+                                  className="gap-1.5 rounded-xl border-border hover:border-primary/50 hover:bg-primary/5 text-xs h-8"
                                 >
                                   <Edit className="h-3.5 w-3.5" />
                                   Modifier
@@ -709,7 +708,7 @@ export default function SubjectManager() {
                                   size="sm"
                                   variant="outline"
                                   onClick={() => handleDelete(subject._id, subject.name)}
-                                  className="gap-1.5 rounded-xl border-gray-200 hover:border-red-300 hover:bg-red-50 text-red-600 hover:text-red-700 text-xs h-8"
+                                  className="gap-1.5 rounded-xl border-border hover:border-red-500/25 hover:bg-red-500/10 text-red-700 dark:text-red-300 hover:text-red-700 dark:hover:text-red-300 text-xs h-8"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                   Supprimer
@@ -733,8 +732,8 @@ export default function SubjectManager() {
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader>
             <div className="flex items-center gap-3 mb-2">
-              <div className="p-2.5 rounded-xl bg-red-100">
-                <AlertTriangle className="h-5 w-5 text-red-600" />
+              <div className="p-2.5 rounded-xl bg-red-500/15">
+                <AlertTriangle className="h-5 w-5 text-red-700 dark:text-red-300" />
               </div>
               <DialogTitle>Confirmer la suppression</DialogTitle>
             </div>
@@ -747,7 +746,7 @@ export default function SubjectManager() {
             <Button
               variant="outline"
               onClick={() => setDeleteConfirmOpen(false)}
-              className="rounded-xl border-gray-200"
+              className="rounded-xl border-border"
             >
               Annuler
             </Button>

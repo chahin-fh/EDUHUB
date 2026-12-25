@@ -8,8 +8,6 @@ import { Progress } from "@/components/ui/progress";
 import {
   Users,
   Banknote,
-  Star,
-  TrendingUp,
   BookOpen,
   Loader2,
   AlertCircle,
@@ -103,7 +101,7 @@ export default function MentorOverview() {
   if (loading) {
     return (
       <div className="flex justify-center py-16">
-        <Loader2 className="h-10 w-10 animate-spin text-blue-600" />
+        <Loader2 className="h-10 w-10 animate-spin text-link" />
       </div>
     );
   }
@@ -112,8 +110,8 @@ export default function MentorOverview() {
     return (
       <div className="flex flex-col items-center gap-3 py-12 text-center">
         <AlertCircle className="h-10 w-10 text-red-500" />
-        <p className="text-gray-600">{error}</p>
-        <Button variant="outline" size="sm" onClick={fetchStats} className="gap-2 rounded-xl border-gray-200">
+        <p className="text-muted-foreground">{error}</p>
+        <Button variant="outline" size="sm" onClick={fetchStats} className="gap-2 rounded-xl border-border">
           <RefreshCw className="h-4 w-4" /> Réessayer
         </Button>
       </div>
@@ -122,11 +120,11 @@ export default function MentorOverview() {
 
   if (!stats) return null;
   const s = stats;
-  const statCards = [
-    { title: "Étudiants inscrits", value: s.studentsCount.toString(), change: "à vos cours", icon: Users, color: "from-blue-500 to-blue-600" },
-    { title: "Revenus générés", value: formatEUR(s.revenue), change: "paiements complétés", icon: Banknote, color: "from-green-500 to-green-600" },
-    { title: "Note moyenne", value: s.rating ? s.rating.toFixed(1) : "—", change: `${s.ratingsCount} avis`, icon: Star, color: "from-amber-500 to-amber-600" },
-    { title: "Complétion moyenne", value: `${s.avgCompletion}%`, change: "progression des étudiants", icon: TrendingUp, color: "from-purple-500 to-purple-600", showProgress: true },
+  const figures = [
+    ["Étudiants inscrits", s.studentsCount],
+    ["Revenus", formatEUR(s.revenue), "paiements terminés"],
+    ["Note moyenne", s.rating ? s.rating.toFixed(1) : "–", `${s.ratingsCount} avis`],
+    ["Progression des étudiants", `${s.avgCompletion} %`],
   ];
 
   return (
@@ -138,23 +136,23 @@ export default function MentorOverview() {
           animate={{ opacity: 1, y: 0 }}
           className={`flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border p-5 ${
             s.verified
-              ? "bg-gradient-to-r from-green-50 to-emerald-50 border-green-200"
-              : "bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200"
+              ? "bg-green-500/10 border-green-500/25"
+              : "bg-amber-500/10 border-amber-500/25"
           }`}
         >
           <div className="flex items-center gap-3">
-            <div className={`p-2.5 rounded-xl ${s.verified ? "bg-green-100" : "bg-amber-100"}`}>
+            <div className={`p-2.5 rounded-xl ${s.verified ? "bg-green-500/15" : "bg-amber-500/15"}`}>
               {s.verified ? (
-                <ShieldCheck className="h-6 w-6 text-green-600" />
+                <ShieldCheck className="h-6 w-6 text-green-700 dark:text-green-300" />
               ) : (
-                <GraduationCap className="h-6 w-6 text-amber-600" />
+                <GraduationCap className="h-6 w-6 text-amber-700 dark:text-amber-300" />
               )}
             </div>
             <div>
-              <p className={`font-semibold ${s.verified ? "text-green-800" : "text-amber-800"}`}>
+              <p className={`font-semibold ${s.verified ? "text-green-700 dark:text-green-300" : "text-amber-700 dark:text-amber-300"}`}>
                 {s.verified ? "Profil de moniteur vérifié" : "Profil en attente de vérification"}
               </p>
-              <p className={`text-sm ${s.verified ? "text-green-600" : "text-amber-600"}`}>
+              <p className={`text-sm ${s.verified ? "text-green-700 dark:text-green-300" : "text-amber-700 dark:text-amber-300"}`}>
                 {s.verified
                   ? "Votre badge de confiance est visible sur votre profil public."
                   : "L'équipe d'administration peut vérifier votre profil depuis l'espace admin."}
@@ -162,67 +160,41 @@ export default function MentorOverview() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => router.push("/profile")} className="gap-2 rounded-xl border-gray-200">
+            <Button variant="outline" size="sm" onClick={() => router.push("/profile")} className="gap-2 rounded-xl border-border">
               Gérer mon profil <ChevronRight className="h-4 w-4" />
-            </Button>
-            <Button size="sm" onClick={() => router.push("/cours/upload")} className="gap-2 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 rounded-xl">
-              <Plus className="h-4 w-4" /> Nouveau cours
             </Button>
           </div>
         </motion.div>
       </AnimatedSection>
 
-      {/* Cartes de stats */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        {statCards.map(({ title, value, change, icon: Icon, color, showProgress = false }, index) => (
-          <motion.div
-            key={title}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1, duration: 0.4 }}
-          >
-            <Card className="group hover:shadow-xl transition-all duration-300 border-gray-200/80 bg-white/90 backdrop-blur-sm overflow-hidden hover:-translate-y-1 rounded-2xl">
-              <div className={`absolute top-0 right-0 w-32 h-32 rounded-bl-full bg-gradient-to-br ${color} opacity-5 group-hover:opacity-10 transition-opacity`} />
-              <CardHeader className="pb-2">
-                <div className="flex justify-between items-center">
-                  <CardTitle className="text-sm font-medium text-gray-500">{title}</CardTitle>
-                  <motion.div whileHover={{ scale: 1.1, rotate: 5 }} className={`p-2 rounded-lg bg-gradient-to-br ${color}`}>
-                    <Icon className="h-5 w-5 text-white" />
-                  </motion.div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold text-gray-900 mb-1">{value}</div>
-                <div className="flex items-center">
-                  <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">{change}</span>
-                  {showProgress && (
-                    <div className="flex-1 ml-3">
-                      <Progress value={s.avgCompletion} max={100} className="h-1.5" />
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
+        {figures.map(([label, value, note]) => (
+          <div key={label} className="flex flex-col-reverse justify-end bg-card p-5">
+            <dt className="text-sm text-muted-foreground">
+              {label}
+              {note && <span className="block text-xs">{note}</span>}
+            </dt>
+            <dd className="text-2xl font-bold">{value}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Mes cours */}
         <div className="lg:col-span-2 space-y-6">
-          <Card className="border-gray-200/80 bg-white/90 backdrop-blur-sm shadow-lg rounded-2xl overflow-hidden">
-            <CardHeader className="border-b border-gray-100">
+          <Card className="border-border bg-card backdrop-blur-sm shadow-sm rounded-2xl overflow-hidden">
+            <CardHeader className="border-b border-border">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-blue-100">
-                    <BookOpen className="h-5 w-5 text-blue-600" />
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <BookOpen className="h-5 w-5 text-link" />
                   </div>
                   <div>
                     <CardTitle>Mes cours</CardTitle>
-                    <CardDescription>{s.coursesCount} cours créé(s)</CardDescription>
+                    <CardDescription>{s.coursesCount} cours créé{s.coursesCount > 1 ? "s" : ""}</CardDescription>
                   </div>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => router.push("/cours")} className="gap-1 text-blue-600 rounded-xl">
+                <Button variant="ghost" size="sm" onClick={() => router.push("/cours")} className="gap-1 text-link rounded-xl">
                   Voir tout <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -230,9 +202,9 @@ export default function MentorOverview() {
             <CardContent className="p-4">
               {s.courses.length === 0 ? (
                 <div className="py-10 text-center">
-                  <BookOpen className="h-10 w-10 text-gray-300 mx-auto mb-3" />
-                  <p className="text-gray-500">Vous n&apos;avez pas encore créé de cours</p>
-                  <Button onClick={() => router.push("/cours/upload")} className="mt-4 gap-2 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl">
+                  <BookOpen className="h-10 w-10 text-muted-foreground/60 mx-auto mb-3" />
+                  <p className="text-muted-foreground">Vous n&apos;avez pas encore créé de cours</p>
+                  <Button onClick={() => router.push("/cours/upload")} className="mt-4 gap-2 bg-primary rounded-xl">
                     <Plus className="h-4 w-4" /> Créer mon premier cours
                   </Button>
                 </div>
@@ -245,35 +217,35 @@ export default function MentorOverview() {
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: idx * 0.05 }}
                       onClick={() => router.push(`/cours/${c._id}`)}
-                      className="flex items-center gap-4 rounded-xl border border-gray-100 p-3 hover:bg-blue-50/40 hover:border-blue-200 transition-all cursor-pointer"
+                      className="flex items-center gap-4 rounded-xl border border-border p-3 hover:bg-primary/5 hover:border-primary/20 transition-all cursor-pointer"
                     >
-                      <div className="h-12 w-12 rounded-lg bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold flex-shrink-0 overflow-hidden">
+                      <div className="h-12 w-12 rounded-lg bg-primary flex items-center justify-center text-white font-bold flex-shrink-0 overflow-hidden">
                         {c.thumbnail ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={c.thumbnail} alt={c.title} className="h-full w-full object-cover" />
                         ) : (
-                          c.title.charAt(0).toUpperCase()
+                          (c.title || "C").charAt(0).toUpperCase()
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-medium text-gray-900 truncate">{c.title}</span>
+                          <span className="font-medium text-foreground truncate">{c.title}</span>
                           {c.status && (
-                            <Badge variant="secondary" className={`text-xs ${c.status === "published" || c.status === "active" ? "bg-green-50 text-green-700 border-green-200" : "bg-gray-100 text-gray-600 border-gray-200"}`}>
+                            <Badge variant="secondary" className={`text-xs ${c.status === "published" || c.status === "active" ? "bg-green-500/10 text-green-700 dark:text-green-300 border-green-500/25" : "bg-muted text-muted-foreground border-border"}`}>
                               {c.status === "published" || c.status === "active" ? "Publié" : "Brouillon"}
                             </Badge>
                           )}
                         </div>
-                        <div className="flex items-center gap-3 text-xs text-gray-400 mt-0.5">
-                          <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {c.studentsEnrolled} étudiants</span>
+                        <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
+                          <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {c.studentsEnrolled} étudiant{c.studentsEnrolled > 1 ? "s" : ""}</span>
                           {c.revenue > 0 && (
-                            <span className="flex items-center gap-1 text-green-600"><Banknote className="h-3 w-3" /> {formatEUR(c.revenue)}</span>
+                            <span className="flex items-center gap-1 text-green-700 dark:text-green-300"><Banknote className="h-3 w-3" /> {formatEUR(c.revenue)}</span>
                           )}
                           {typeof c.price === "number" && c.price > 0 && <span>{formatEUR(c.price)}</span>}
                           {c.category && <span>{c.category}</span>}
                         </div>
                       </div>
-                      <ChevronRight className="h-4 w-4 text-gray-300 flex-shrink-0" />
+                      <ChevronRight className="h-4 w-4 text-muted-foreground/60 flex-shrink-0" />
                     </motion.div>
                   ))}
                 </div>
@@ -284,11 +256,11 @@ export default function MentorOverview() {
 
         {/* Inscriptions récentes */}
         <div className="space-y-6">
-          <Card className="border-gray-200/80 bg-white/90 backdrop-blur-sm shadow-lg rounded-2xl overflow-hidden">
-            <CardHeader className="border-b border-gray-100">
+          <Card className="border-border bg-card backdrop-blur-sm shadow-sm rounded-2xl overflow-hidden">
+            <CardHeader className="border-b border-border">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-purple-100">
-                  <Users className="h-5 w-5 text-purple-600" />
+                <div className="p-2 rounded-lg bg-purple-500/15">
+                  <Users className="h-5 w-5 text-purple-700 dark:text-purple-300" />
                 </div>
                 <div>
                   <CardTitle>Inscriptions récentes</CardTitle>
@@ -298,7 +270,7 @@ export default function MentorOverview() {
             </CardHeader>
             <CardContent className="p-4">
               {s.recentEnrollments.length === 0 ? (
-                <p className="py-8 text-center text-sm text-gray-500">Aucune inscription pour le moment</p>
+                <p className="py-8 text-center text-sm text-muted-foreground">Aucune inscription pour le moment</p>
               ) : (
                 <div className="space-y-3">
                   {s.recentEnrollments.map((e, idx) => (
@@ -307,29 +279,29 @@ export default function MentorOverview() {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: idx * 0.06 }}
-                      className="flex items-start gap-3 rounded-xl border border-gray-100 p-3 hover:bg-purple-50/30 transition-colors"
+                      className="flex items-start gap-3 rounded-xl border border-border p-3 hover:bg-purple-500/10 transition-colors"
                     >
-                      <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
+                      <div className="h-9 w-9 rounded-lg bg-purple-600 flex items-center justify-center text-white text-sm font-bold flex-shrink-0">
                         {displayName(e.student).charAt(0).toUpperCase()}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-gray-900 truncate text-sm">{displayName(e.student)}</span>
-                          <span className="text-[11px] text-gray-400 whitespace-nowrap">{timeAgo(e.enrolledAt)}</span>
+                          <span className="font-medium text-foreground truncate text-sm">{displayName(e.student)}</span>
+                          <span className="text-[11px] text-muted-foreground whitespace-nowrap">{timeAgo(e.enrolledAt)}</span>
                         </div>
-                        <div className="text-xs text-gray-500 truncate">
+                        <div className="text-xs text-muted-foreground truncate">
                           {e.course?.title || e.course?.courseName || "Cours"}
                         </div>
                         <div className="mt-2 flex items-center gap-2">
                           <Progress value={e.completionPercentage || 0} max={100} className="h-1.5 flex-1" />
-                          <span className="text-[11px] text-gray-400">{e.completionPercentage || 0}%</span>
+                          <span className="text-[11px] text-muted-foreground">{e.completionPercentage || 0}%</span>
                         </div>
                         <div className="flex items-center gap-2 mt-1.5">
                           {e.paymentStatus === "completed" && (
-                            <Badge className="text-[10px] bg-green-50 text-green-700 border-green-200">Payé · {formatEUR(e.amountPaid || 0)}</Badge>
+                            <Badge className="text-[10px] bg-green-500/10 text-green-700 dark:text-green-300 border-green-500/25">{e.amountPaid ? `Payé · ${formatEUR(e.amountPaid)}` : "Gratuit"}</Badge>
                           )}
                           {e.status === "completed" && (
-                            <Badge className="text-[10px] bg-blue-50 text-blue-700 border-blue-200">Terminé</Badge>
+                            <Badge className="text-[10px] bg-primary/5 text-link border-primary/20">Terminé</Badge>
                           )}
                         </div>
                       </div>

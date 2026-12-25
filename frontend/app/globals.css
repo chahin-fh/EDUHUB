@@ -1,195 +1,145 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
- 
+
+/* Jetons de design : toute l'interface s'appuie sur ces variables.
+   Changer une couleur ici la change partout, en clair comme en sombre. */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
- 
+    --background: 216 33% 97%;
+    --foreground: 222 47% 11%;
+
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
- 
+    --card-foreground: 222 47% 11%;
+
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
- 
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
- 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
- 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
- 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
- 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
- 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
- 
-    --radius: 0.5rem;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 224 72% 48%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Bleu de marque en texte (liens, icônes) */
+    --link: 224 72% 44%;
+
+    --secondary: 216 30% 94%;
+    --secondary-foreground: 222 47% 11%;
+
+    --muted: 216 30% 95%;
+    --muted-foreground: 217 16% 40%;
+
+    --accent: 216 32% 91%;
+    --accent-foreground: 222 47% 11%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 216 24% 88%;
+    --input: 216 22% 82%;
+    --ring: 224 72% 48%;
+
+    /* Bandeaux d'en-tête */
+    --hero-from: 226 64% 26%;
+    --hero-to: 222 66% 42%;
+
+    --radius: 0.75rem;
+    color-scheme: light;
   }
- 
+
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
- 
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
- 
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
- 
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
- 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
- 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
- 
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
- 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
- 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
+    --background: 224 30% 8%;
+    --foreground: 214 32% 94%;
+
+    --card: 223 26% 12%;
+    --card-foreground: 214 32% 94%;
+
+    --popover: 223 26% 14%;
+    --popover-foreground: 214 32% 94%;
+
+    --primary: 222 78% 57%;
+    --primary-foreground: 0 0% 100%;
+
+    --link: 217 92% 73%;
+
+    --secondary: 221 20% 19%;
+    --secondary-foreground: 214 32% 94%;
+
+    --muted: 221 21% 17%;
+    --muted-foreground: 216 15% 68%;
+
+    --accent: 221 20% 22%;
+    --accent-foreground: 214 32% 94%;
+
+    --destructive: 0 66% 52%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 221 18% 22%;
+    --input: 221 16% 29%;
+    --ring: 217 92% 70%;
+
+    --hero-from: 226 52% 18%;
+    --hero-to: 222 54% 32%;
+
+    color-scheme: dark;
   }
-}
- 
-@layer base {
+
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground;
   }
 
-  /* Smooth theme transitions */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer components {
+  .bg-hero {
+    background-image: linear-gradient(
+      115deg,
+      hsl(var(--hero-from)),
+      hsl(var(--hero-to))
+    );
+  }
+}
+
+/* Respecte le réglage système « réduire les animations » */
+@media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.2s ease, fill 0.2s ease;
-  }
-
-  /* Exclude elements that should not transition */
-  .no-theme-transition,
-  .no-theme-transition *,
-  .no-theme-transition::before,
-  .no-theme-transition::after {
-    transition: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
-/* ========== Animations avancées ========== */
-
-/* Fade + slide */
-@keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes fadeInLeft { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
-@keyframes fadeInRight { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
-@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
-
-/* Scale */
-@keyframes scaleIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
-@keyframes scaleOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.9); } }
-
-/* Shimmer loader */
-@keyframes shimmer { 0% { background-position: -1000px 0; } 100% { background-position: 1000px 0; } }
-
-/* Glow pulse */
-@keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4); } 50% { box-shadow: 0 0 0 15px rgba(37, 99, 235, 0); } }
-
-/* Float / levitation */
-@keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-8px); } }
-
-/* Bounce gentle */
-@keyframes gentle-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-
-/* Spin slow */
-@keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-
-/* Border glow */
-@keyframes border-glow {
-  0%, 100% { border-color: rgba(37, 99, 235, 0.3); }
-  50% { border-color: rgba(37, 99, 235, 0.8); }
+/* Placeholder de chargement (squelette) */
+@keyframes shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
 }
 
-/* Width expand */
-@keyframes width-expand { from { width: 0; } to { width: 100%; } }
-
-/* ========== Utility classes ========== */
-
-.animate-fadeInUp { animation: fadeInUp 0.6s ease-out forwards; }
-.animate-fadeInDown { animation: fadeInDown 0.6s ease-out forwards; }
-.animate-fadeInLeft { animation: fadeInLeft 0.6s ease-out forwards; }
-.animate-fadeInRight { animation: fadeInRight 0.6s ease-out forwards; }
-.animate-slideUp { animation: slideUp 0.5s ease-out forwards; }
-.animate-scaleIn { animation: scaleIn 0.4s ease-out forwards; }
-.animate-shimmer { background-size: 1000px 100%; animation: shimmer 2s infinite linear; }
-.animate-pulse-glow { animation: pulse-glow 2s infinite; }
-.animate-float { animation: float 3s ease-in-out infinite; }
-.animate-gentle-bounce { animation: gentle-bounce 1.5s ease-in-out infinite; }
-.animate-spin-slow { animation: spin-slow 8s linear infinite; }
-.animate-border-glow { animation: border-glow 2s ease-in-out infinite; }
-.animate-width-expand { animation: width-expand 0.8s ease-out forwards; }
-
-/* Stagger delays for multiple elements */
-.animate-stagger-1 { animation-delay: 0.1s; }
-.animate-stagger-2 { animation-delay: 0.2s; }
-.animate-stagger-3 { animation-delay: 0.3s; }
-.animate-stagger-4 { animation-delay: 0.4s; }
-.animate-stagger-5 { animation-delay: 0.5s; }
-.animate-stagger-6 { animation-delay: 0.6s; }
-.animate-stagger-7 { animation-delay: 0.7s; }
-.animate-stagger-8 { animation-delay: 0.8s; }
-
-/* ========== Shimmer placeholder ========== */
 .shimmer-placeholder {
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-  background-size: 1000px 100%;
-  animation: shimmer 2s infinite linear;
-}
-
-/* ========== Glass morphism ========== */
-.glass {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.glass-dark {
-  background: rgba(17, 24, 39, 0.7);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-/* ========== Smooth hover scale ========== */
-.hover-lift {
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-.hover-lift:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
-}
-
-/* ========== Gradient text animation ========== */
-.gradient-text-animate {
-  background: linear-gradient(90deg, #3b82f6, #8b5cf6, #3b82f6);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  animation: shimmer 3s infinite linear;
+  background: linear-gradient(
+    90deg,
+    hsl(var(--muted)) 25%,
+    hsl(var(--accent)) 50%,
+    hsl(var(--muted)) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s infinite linear;
 }

@@ -2,6 +2,7 @@ const User = require("../models/User");
 const Review = require("../models/Review");
 const Enrollment = require("../models/Enrollment");
 const Course = require("../models/Course");
+const { contains, parsePagination } = require("../utils/helpers");
 
 // @desc    Get a single user detail (admin)
 // @route   GET /api/admin/users/:id
@@ -22,7 +23,7 @@ exports.getUserById = async (req, res) => {
     res.json({ success: true, user });
   } catch (error) {
     console.error("Error fetching user (admin):", error);
-    res.status(500).json({ success: false, message: "Erreur lors de la récupération", error: error.message });
+    res.status(500).json({ success: false, message: "Erreur lors de la récupération" });
   }
 };
 
@@ -70,7 +71,7 @@ exports.updateUser = async (req, res) => {
     res.json({ success: true, message: "Utilisateur mis à jour", user: updated });
   } catch (error) {
     console.error("Error updating user (admin):", error);
-    res.status(500).json({ success: false, message: "Erreur lors de la mise à jour", error: error.message });
+    res.status(500).json({ success: false, message: "Erreur lors de la mise à jour" });
   }
 };
 
@@ -101,7 +102,7 @@ exports.deleteUser = async (req, res) => {
     res.json({ success: true, message: "Utilisateur supprimé (désactivé)" });
   } catch (error) {
     console.error("Error deleting user (admin):", error);
-    res.status(500).json({ success: false, message: "Erreur lors de la suppression", error: error.message });
+    res.status(500).json({ success: false, message: "Erreur lors de la suppression" });
   }
 };
 
@@ -110,18 +111,16 @@ exports.deleteUser = async (req, res) => {
 // @access  Private/Admin
 exports.getReviews = async (req, res) => {
   try {
-    const { page = 1, limit = 20, search } = req.query;
-    const pageNum = parseInt(page);
-    const limitNum = parseInt(limit);
-    const skip = (pageNum - 1) * limitNum;
+    const { search } = req.query;
+    const { page: pageNum, limit: limitNum, skip } = parsePagination(req.query);
 
     let query = {};
     if (search) {
       const userIds = await User.find({
         $or: [
-          { name: { $regex: search, $options: "i" } },
-          { username: { $regex: search, $options: "i" } },
-          { email: { $regex: search, $options: "i" } },
+          { name: contains(search) },
+          { username: contains(search) },
+          { email: contains(search) },
         ],
       }).select("_id").lean();
       const ids = userIds.map((u) => u._id);
@@ -145,7 +144,7 @@ exports.getReviews = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching reviews (admin):", error);
-    res.status(500).json({ success: false, message: "Erreur lors de la récupération", error: error.message });
+    res.status(500).json({ success: false, message: "Erreur lors de la récupération" });
   }
 };
 
@@ -179,7 +178,7 @@ exports.deleteReview = async (req, res) => {
     res.json({ success: true, message: "Avis supprimé" });
   } catch (error) {
     console.error("Error deleting review (admin):", error);
-    res.status(500).json({ success: false, message: "Erreur lors de la suppression", error: error.message });
+    res.status(500).json({ success: false, message: "Erreur lors de la suppression" });
   }
 };
 
@@ -234,7 +233,7 @@ exports.getPayments = async (req, res) => {
     });
   } catch (error) {
     console.error("Error fetching payments (admin):", error);
-    res.status(500).json({ success: false, message: "Erreur lors de la récupération", error: error.message });
+    res.status(500).json({ success: false, message: "Erreur lors de la récupération" });
   }
 };
 */
@@ -276,6 +275,6 @@ exports.getActivity = async (req, res) => {
     res.json({ success: true, activity: { users, courses, enrollments, reviews, payments } });
   } catch (error) {
     console.error("Error fetching activity (admin):", error);
-    res.status(500).json({ success: false, message: "Erreur lors de la récupération", error: error.message });
+    res.status(500).json({ success: false, message: "Erreur lors de la récupération" });
   }
 };

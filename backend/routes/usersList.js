@@ -1,5 +1,13 @@
 const express = require("express");
 const router = express.Router();
+const {
+  contains,
+  isObjectId,
+  parsePagination,
+  validateIdParam,
+} = require("../utils/helpers");
+
+router.param("id", validateIdParam);
 const User = require("../models/User");
 const Subject = require("../models/Subject");
 const protect = require("../middleware/authMiddleware");
@@ -12,7 +20,7 @@ const { adminOnly } = protect;
 async function resolveSubjectToId(subject) {
   if (!subject) return null;
   // Déjà un ObjectId valide (24 hex) -> utilisé tel quel
-  if (/^[0-9a-fA-F]{24}$/.test(subject)) return subject;
+  if (isObjectId(subject)) return subject;
   // Sinon c'est un nom -> chercher la matière correspondante
   const doc = await Subject.findOne({ name: subject }).lean();
   return doc ? doc._id : null;
@@ -28,8 +36,6 @@ router.get("/public", async (req, res) => {
       subject,
       rating,
       experience,
-      page = 1,
-      limit = 12,
       sortBy = "monitorProfile.rating",
       sortOrder = "desc",
     } = req.query;
@@ -44,15 +50,14 @@ router.get("/public", async (req, res) => {
     // Search by name or username or email or bio
     if (search) {
       query.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { username: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-        { bio: { $regex: search, $options: "i" } },
+        { name: contains(search) },
+        { username: contains(search) },
+        { bio: contains(search) },
         // `expertise.subject` est un ObjectId : on résout les noms de matières
         // correspondant à la recherche au lieu d'un $regex invalide sur un ObjectId
       ];
       const searchSubjectIds = await Subject.find({
-        name: { $regex: search, $options: "i" },
+        name: contains(search),
       })
         .select("_id")
         .lean();
@@ -75,44 +80,31 @@ router.get("/public", async (req, res) => {
 
     // Filter by rating
     if (rating) {
-      const minRating = parseInt(rating);
-      query["monitorProfile.rating"] = { $gte: minRating };
+      const minRating = Number(rating);
+      if (minRating > 0) query["monitorProfile.rating"] = { $gte: minRating };
     }
 
     // Filter by experience (based on creation date)
     if (experience) {
-      const now = new Date();
-      let experienceDate;
-
-      if (experience === "senior") {
-        experienceDate = new Date(
-          now.getFullYear() - 3,
-          now.getMonth(),
-          now.getDate()
-        );
-      } else if (experience === "intermediate") {
-        experienceDate = new Date(
-          now.getFullYear() - 1,
-          now.getMonth(),
-          now.getDate()
-        );
-      } else if (experience === "beginner") {
-        experienceDate = new Date(
-          now.getFullYear() - 0.5,
-          now.getMonth(),
-          now.getDate()
-        );
-      }
-
-      if (experienceDate) {
-        query.createdAt = { $lte: experienceDate };
-      }
+      // Ancienneté sur la plateforme : < 1 an, 1 à 3 ans, > 3 ans
+      const yearsAgo = (years) => {
+        const date = new Date();
+        date.setFullYear(date.getFullYear() - years);
+        return date;
+      };
+      const ranges = {
+        senior: { $lte: yearsAgo(3) },
+        intermediate: { $gt: yearsAgo(3), $lte: yearsAgo(1) },
+        beginner: { $gt: yearsAgo(1) },
+      };
+      if (ranges[experience]) query.createdAt = ranges[experience];
     }
 
     // Pagination
-    const pageNum = parseInt(page);
-    const limitNum = parseInt(limit);
-    const skip = (pageNum - 1) * limitNum;
+    const { page: pageNum, limit: limitNum, skip } = parsePagination(
+      req.query,
+      12
+    );
 
     // Sort options
     const sortOptions = {};
@@ -130,11 +122,12 @@ router.get("/public", async (req, res) => {
       : "monitorProfile.rating";
     const sortDirection = sortOrder === "asc" ? 1 : -1;
     sortOptions[sortField] = sortDirection;
+    sortOptions._id = -1; // ordre stable d'une page à l'autre
 
     // Get mentors
     const mentors = await User.find(query)
       .select(
-        "name username email role isMonitor monitorProfile avatar bio createdAt isActive emailVerified github linkedin"
+        "name username role isMonitor monitorProfile avatar bio createdAt isActive emailVerified github linkedin"
       )
       .populate({
         path: "monitorProfile.expertise.subject",
@@ -173,8 +166,7 @@ router.get("/public", async (req, res) => {
     console.error("Error fetching public mentors:", error);
     res.status(500).json({
       success: false,
-      message: "Error fetching mentors",
-      error: error.message,
+      message: "Erreur lors du chargement des mentors",
     });
   }
 });
@@ -189,8 +181,6 @@ router.get("/", protect, adminOnly, async (req, res) => {
       subject,
       role,
       status,
-      page = 1,
-      limit = 50, // Augmenter la limite par défaut
       sortBy = "createdAt",
       sortOrder = "desc",
     } = req.query;
@@ -201,15 +191,15 @@ router.get("/", protect, adminOnly, async (req, res) => {
     // Search by name or username or email or bio
     if (search) {
       query.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { username: { $regex: search, $options: "i" } },
-        { email: { $regex: search, $options: "i" } },
-        { bio: { $regex: search, $options: "i" } },
+        { name: contains(search) },
+        { username: contains(search) },
+        { email: contains(search) },
+        { bio: contains(search) },
         // `expertise.subject` est un ObjectId : on résout les noms de matières
         // correspondant à la recherche au lieu d'un $regex invalide sur un ObjectId
       ];
       const searchSubjectIds = await Subject.find({
-        name: { $regex: search, $options: "i" },
+        name: contains(search),
       })
         .select("_id")
         .lean();
@@ -251,9 +241,10 @@ router.get("/", protect, adminOnly, async (req, res) => {
     }
 
     // Pagination
-    const pageNum = parseInt(page);
-    const limitNum = parseInt(limit);
-    const skip = (pageNum - 1) * limitNum;
+    const { page: pageNum, limit: limitNum, skip } = parsePagination(
+      req.query,
+      50
+    );
 
     // Sort options
     const sortOptions = {};
@@ -269,6 +260,7 @@ router.get("/", protect, adminOnly, async (req, res) => {
     const sortField = validSortFields.includes(sortBy) ? sortBy : "createdAt";
     const sortDirection = sortOrder === "asc" ? 1 : -1;
     sortOptions[sortField] = sortDirection;
+    sortOptions._id = -1; // ordre stable d'une page à l'autre
 
     // Get users
     const users = await User.find(query)
@@ -312,8 +304,7 @@ router.get("/", protect, adminOnly, async (req, res) => {
     console.error("Error fetching users:", error);
     res.status(500).json({
       success: false,
-      message: "Error fetching users",
-      error: error.message,
+      message: "Erreur lors du chargement des utilisateurs",
     });
   }
 });
@@ -353,57 +344,7 @@ router.get("/stats", protect, adminOnly, async (req, res) => {
     console.error("Error fetching user stats:", error);
     res.status(500).json({
       success: false,
-      message: "Error fetching user statistics",
-      error: error.message,
-    });
-  }
-});
-
-// @desc    Get user by ID (profil public consulté par la page /users/[id])
-// @route   GET /api/usersList/:id
-// @access  Private (tout utilisateur authentifié)
-router.get("/:id", protect, async (req, res) => {
-  try {
-    const user = await User.findById(req.params.id)
-      .select(
-        "-password -passwordResetToken -passwordResetExpires -emailVerificationToken -emailVerificationExpires"
-      )
-      .populate({
-        path: "monitorProfile.expertise.subject",
-        select: "name slug",
-      })
-      .populate({
-        path: "learningGoals.subject",
-        select: "name slug",
-      });
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    // Get user's courses if they are a monitor
-    let userCourses = [];
-    if (user.isMonitor || user.role === "admin") {
-      const Course = require("../models/Course");
-      userCourses = await Course.find({
-        uploadedBy: user._id,
-      }).select("courseName description createdAt status category level");
-    }
-
-    res.json({
-      success: true,
-      user,
-      courses: userCourses,
-    });
-  } catch (error) {
-    console.error("Error fetching user details:", error);
-    res.status(500).json({
-      success: false,
-      message: "Error fetching user details",
-      error: error.message,
+      message: "Erreur lors du chargement des statistiques",
     });
   }
 });
@@ -413,7 +354,7 @@ router.get("/:id", protect, async (req, res) => {
 // @access  Private/Admin (le frontend ne consomme pas cette route publiquement)
 router.get("/all-users", protect, adminOnly, async (req, res) => {
   try {
-    const { search, page = 1, limit = 12 } = req.query;
+    const { search } = req.query;
 
     // Build query - only show regular users (not monitors)
     let query = {
@@ -424,14 +365,15 @@ router.get("/all-users", protect, adminOnly, async (req, res) => {
     // Search by name, username
     if (search) {
       query.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { username: { $regex: search, $options: "i" } },
+        { name: contains(search) },
+        { username: contains(search) },
       ];
     }
 
-    const pageNum = parseInt(page);
-    const limitNum = parseInt(limit);
-    const skip = (pageNum - 1) * limitNum;
+    const { page: pageNum, limit: limitNum, skip } = parsePagination(
+      req.query,
+      12
+    );
 
     const users = await User.find(query)
       .select(
@@ -457,8 +399,66 @@ router.get("/all-users", protect, adminOnly, async (req, res) => {
     console.error("Error fetching users:", error);
     res.status(500).json({
       success: false,
-      message: "Error fetching users",
-      error: error.message,
+      message: "Erreur lors du chargement des utilisateurs",
+    });
+  }
+});
+
+// @desc    Get user by ID (profil public consulté par la page /users/[id])
+// @route   GET /api/usersList/:id
+// @access  Private (tout utilisateur authentifié)
+router.get("/:id", protect, async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id)
+      .select(
+        "-password -passwordResetToken -passwordResetExpires -emailVerificationToken -emailVerificationExpires"
+      )
+      .populate({
+        path: "monitorProfile.expertise.subject",
+        select: "name slug",
+      })
+      .populate({
+        path: "learningGoals.subject",
+        select: "name slug",
+      });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Utilisateur introuvable",
+      });
+    }
+
+    // Coordonnées visibles uniquement par la personne elle-même et les admins
+    const canSeePrivate =
+      req.user.role === "admin" || req.user._id.equals(user._id);
+    const profile = user.toObject();
+    if (!canSeePrivate) {
+      ["email", "phone", "birthdate", "lastLogin"].forEach(
+        (field) => delete profile[field]
+      );
+    }
+
+    // Get user's courses if they are a monitor
+    let userCourses = [];
+    if (user.isMonitor || user.role === "admin") {
+      const Course = require("../models/Course");
+      userCourses = await Course.find({
+        uploadedBy: user._id,
+        ...(canSeePrivate ? {} : { status: { $in: ["active", "published"] } }),
+      }).select("courseName description createdAt status category level");
+    }
+
+    res.json({
+      success: true,
+      user: profile,
+      courses: userCourses,
+    });
+  } catch (error) {
+    console.error("Error fetching user details:", error);
+    res.status(500).json({
+      success: false,
+      message: "Erreur lors du chargement du profil",
     });
   }
 });

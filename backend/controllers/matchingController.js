@@ -2,6 +2,7 @@ const MatchRequest = require("../models/MatchRequest");
 const User = require("../models/User");
 const Conversation = require("../models/Conversation");
 const Subject = require("../models/Subject");
+const { contains, isObjectId } = require("../utils/helpers");
 
 // @desc    Find students who teach a given subject
 // @route   GET /api/matching/find
@@ -13,6 +14,9 @@ exports.findMentorsBySubject = async (req, res) => {
     if (!subject) {
       return res.status(400).json({ message: "Le paramètre subject est requis" });
     }
+    if (!isObjectId(subject)) {
+      return res.status(400).json({ message: "Matière invalide" });
+    }
 
     const query = {
       _id: { $ne: req.user._id },
@@ -22,19 +26,19 @@ exports.findMentorsBySubject = async (req, res) => {
     };
 
     if (minRating) {
-      query["monitorProfile.rating"] = { $gte: parseInt(minRating) };
+      query["monitorProfile.rating"] = { $gte: Number(minRating) || 0 };
     }
 
     if (search) {
       query.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { username: { $regex: search, $options: "i" } },
-        { bio: { $regex: search, $options: "i" } },
+        { name: contains(search) },
+        { username: contains(search) },
+        { bio: contains(search) },
       ];
     }
 
     const mentors = await User.find(query)
-      .select("name username email avatar bio monitorProfile")
+      .select("name username avatar bio monitorProfile")
       .populate({
         path: "monitorProfile.expertise.subject",
         select: "name slug category",
@@ -52,7 +56,7 @@ exports.findMentorsBySubject = async (req, res) => {
     });
   } catch (error) {
     console.error("Error finding mentors:", error);
-    res.status(500).json({ message: "Erreur lors de la recherche", error: error.message });
+    res.status(500).json({ message: "Erreur lors de la recherche" });
   }
 };
 
@@ -63,17 +67,17 @@ exports.getMatchingSubjects = async (req, res) => {
   try {
     const subjects = await Subject.find().lean();
 
-    // Get mentor counts per subject
-    const subjectsWithCounts = await Promise.all(
-      subjects.map(async (subject) => {
-        const count = await User.countDocuments({
-          isMonitor: true,
-          isActive: true,
-          "monitorProfile.expertise.subject": subject._id,
-        });
-        return { ...subject, mentorCount: count };
-      })
-    );
+    // Nombre de mentors par matière, en une seule requête
+    const counts = await User.aggregate([
+      { $match: { isMonitor: true, isActive: true } },
+      { $unwind: "$monitorProfile.expertise" },
+      { $group: { _id: "$monitorProfile.expertise.subject", total: { $sum: 1 } } },
+    ]);
+    const countById = new Map(counts.map((c) => [String(c._id), c.total]));
+    const subjectsWithCounts = subjects.map((subject) => ({
+      ...subject,
+      mentorCount: countById.get(String(subject._id)) || 0,
+    }));
 
     res.json({
       success: true,
@@ -81,7 +85,7 @@ exports.getMatchingSubjects = async (req, res) => {
     });
   } catch (error) {
     console.error("Error getting matching subjects:", error);
-    res.status(500).json({ message: "Erreur serveur", error: error.message });
+    res.status(500).json({ message: "Erreur serveur" });
   }
 };
 
@@ -94,6 +98,9 @@ exports.createMatchRequest = async (req, res) => {
 
     if (!mentorId || !subjectId) {
       return res.status(400).json({ message: "mentorId et subjectId sont requis" });
+    }
+    if (!isObjectId(mentorId) || !isObjectId(subjectId)) {
+      return res.status(400).json({ message: "Identifiant invalide" });
     }
 
     // Cannot request yourself
@@ -113,7 +120,7 @@ exports.createMatchRequest = async (req, res) => {
     }
 
     const teachesSubject = mentor.monitorProfile.expertise.some(
-      (e) => e.subject.toString() === subjectId
+      (e) => e.subject?.toString() === subjectId
     );
 
     if (!teachesSubject) {
@@ -139,13 +146,22 @@ exports.createMatchRequest = async (req, res) => {
       requester: req.user._id,
       mentor: mentorId,
       subject: subjectId,
-      message: message || "",
+      message: typeof message === "string" ? message.trim().slice(0, 500) : "",
     });
 
     const populatedRequest = await MatchRequest.findById(matchRequest._id)
       .populate("requester", "name username email avatar")
       .populate("mentor", "name username email avatar")
       .populate("subject", "name slug");
+
+    req.app?.get("io")?.to(mentorId).emit("match-request-created", {
+      requestId: matchRequest._id.toString(),
+      requesterName:
+        populatedRequest.requester?.name ||
+        populatedRequest.requester?.username ||
+        "Un étudiant",
+      subjectName: populatedRequest.subject?.name || "",
+    });
 
     res.status(201).json({
       success: true,
@@ -154,7 +170,7 @@ exports.createMatchRequest = async (req, res) => {
     });
   } catch (error) {
     console.error("Error creating match request:", error);
-    res.status(500).json({ message: "Erreur lors de la création de la demande", error: error.message });
+    res.status(500).json({ message: "Erreur lors de la création de la demande" });
   }
 };
 
@@ -249,7 +265,7 @@ exports.respondToMatchRequest = async (req, res) => {
     });
   } catch (error) {
     console.error("Error responding to match request:", error);
-    res.status(500).json({ message: "Erreur lors de la réponse", error: error.message });
+    res.status(500).json({ message: "Erreur lors de la réponse" });
   }
 };
 
@@ -272,12 +288,17 @@ exports.getMyMatchRequests = async (req, res) => {
       ];
     }
 
-    const requests = await MatchRequest.find(query)
+    const allRequests = await MatchRequest.find(query)
       .populate("requester", "name username email avatar")
       .populate("mentor", "name username email avatar")
       .populate("subject", "name slug category")
       .populate("conversation")
       .sort({ createdAt: -1 });
+
+    // Ignorer les demandes dont un compte ou la matière n'existe plus
+    const requests = allRequests.filter(
+      (r) => r.requester && r.mentor && r.subject
+    );
 
     // Separate into sent and received
     const sent = requests.filter(
@@ -295,6 +316,6 @@ exports.getMyMatchRequests = async (req, res) => {
     });
   } catch (error) {
     console.error("Error getting match requests:", error);
-    res.status(500).json({ message: "Erreur lors du chargement des demandes", error: error.message });
+    res.status(500).json({ message: "Erreur lors du chargement des demandes" });
   }
 };

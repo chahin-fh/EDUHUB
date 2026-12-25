@@ -127,12 +127,13 @@ const userSchema = new mongoose.Schema(
     },
 
     // Reset password
-    passwordResetToken: String,
-    passwordResetExpires: Date,
+    // select: false → jamais renvoyés par l'API
+    passwordResetToken: { type: String, select: false },
+    passwordResetExpires: { type: Date, select: false },
 
     // Email verification
-    emailVerificationToken: String,
-    emailVerificationExpires: Date,
+    emailVerificationToken: { type: String, select: false },
+    emailVerificationExpires: { type: Date, select: false },
 
     // Dates
     lastLogin: Date,

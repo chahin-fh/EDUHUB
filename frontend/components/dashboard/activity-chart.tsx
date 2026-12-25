@@ -1,78 +1,69 @@
 "use client";
 
 import {
-  LineChart,
-  Line,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
 } from "recharts";
 
-const defaultData = [
-  { name: "Lun", cours: 2, devoirs: 1 },
-  { name: "Mar", cours: 3, devoirs: 2 },
-  { name: "Mer", cours: 2, devoirs: 3 },
-  { name: "Jeu", cours: 4, devoirs: 2 },
-  { name: "Ven", cours: 3, devoirs: 1 },
-  { name: "Sam", cours: 1, devoirs: 0 },
-  { name: "Dim", cours: 0, devoirs: 0 },
-];
+const tick = { fill: "hsl(var(--muted-foreground))", fontSize: 12 };
 
-interface ActivityChartProps {
-  data?: { name: string; cours: number; devoirs?: number }[];
-}
-
-export function ActivityChart({ data }: ActivityChartProps) {
-  const hasRealData = !!data && data.length > 0;
-  const chartData = hasRealData ? data : defaultData;
+export function ActivityChart({
+  data,
+}: {
+  data: { name: string; lessons: number }[];
+}) {
+  const total = data.reduce((sum, day) => sum + day.lessons, 0);
+  if (total === 0) {
+    return (
+      <p className="flex h-56 items-center justify-center text-center text-sm text-muted-foreground">
+        Aucune leçon terminée ces 7 derniers jours.
+      </p>
+    );
+  }
 
   return (
-    <div className="w-full h-80">
+    <div
+      className="h-56 w-full"
+      role="img"
+      aria-label={`Leçons terminées par jour : ${data
+        .map((day) => `${day.name} ${day.lessons}`)
+        .join(", ")}`}
+    >
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart
-          data={chartData}
-          margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
-        >
-          <CartesianGrid strokeDasharray="3 3" className="stroke-gray-200" />
-          <XAxis
-            dataKey="name"
-            className="text-xs"
-            tick={{ fill: "#6b7280" }}
+        <BarChart data={data} margin={{ top: 8, right: 0, left: -24, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+          <XAxis dataKey="name" tick={tick} tickLine={false} axisLine={false} />
+          <YAxis
+            allowDecimals={false}
+            tick={tick}
+            tickLine={false}
+            axisLine={false}
           />
-          <YAxis className="text-xs" tick={{ fill: "#6b7280" }} />
           <Tooltip
+            cursor={{ fill: "hsl(var(--muted))" }}
+            formatter={(value: number) => [value, "Leçons terminées"]}
             contentStyle={{
-              backgroundColor: "white",
-              borderRadius: "0.5rem",
-              border: "1px solid #e5e7eb",
-              boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
+              backgroundColor: "hsl(var(--popover))",
+              border: "1px solid hsl(var(--border))",
+              borderRadius: 8,
+              fontSize: 13,
             }}
+            labelStyle={{ color: "hsl(var(--popover-foreground))" }}
+            itemStyle={{ color: "hsl(var(--popover-foreground))" }}
           />
-          <Legend />
-          <Line
-            type="monotone"
-            dataKey="cours"
-            stroke="#3b82f6"
-            strokeWidth={2}
-            dot={{ r: 4 }}
-            activeDot={{ r: 6, stroke: "#2563eb", strokeWidth: 2 }}
-            name="Cours"
+          <Bar
+            dataKey="lessons"
+            fill="hsl(var(--primary))"
+            radius={[4, 4, 0, 0]}
+            maxBarSize={24}
+            isAnimationActive={false}
           />
-          {!hasRealData && (
-            <Line
-              type="monotone"
-              dataKey="devoirs"
-              stroke="#10b981"
-              strokeWidth={2}
-              dot={{ r: 4 }}
-              activeDot={{ r: 6, stroke: "#059669", strokeWidth: 2 }}
-              name="Devoirs"
-            />
-          )}
-        </LineChart>
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );

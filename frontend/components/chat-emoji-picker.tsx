@@ -1,5 +1,8 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { cn } from "@/lib/utils";
+
 // =====================================================================
 // Sélecteur d'emoji + helpers pour les réactions sur les messages.
 // Utilisé par le chat-widget et la page /messages.
@@ -39,21 +42,50 @@ export function groupReactions(
   return Array.from(map.values());
 }
 
-// Petit panneau d'emojis affiché au survol d'un message
+// Petit panneau d'emojis ; se ferme avec Échap ou un clic à l'extérieur
 export function EmojiPicker({
   onSelect,
+  onClose,
+  align = "left",
 }: {
   onSelect: (emoji: string) => void;
+  onClose?: () => void;
+  align?: "left" | "right";
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!onClose) return;
+    const onPointerDown = (event: PointerEvent) => {
+      // Le bouton d'ouverture (même parent) gère lui-même la fermeture
+      if (!ref.current?.parentElement?.contains(event.target as Node)) onClose();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onClose]);
+
   return (
-    <div className="absolute bottom-full left-0 z-50 mb-1 flex gap-0.5 rounded-xl border border-gray-200 bg-white p-1.5 shadow-lg">
+    <div
+      ref={ref}
+      className={cn(
+        "absolute bottom-full z-50 mb-1 grid w-max grid-cols-4 gap-0.5 rounded-xl border bg-popover p-1.5 shadow-lg",
+        align === "right" ? "right-0" : "left-0"
+      )}
+    >
       {CHAT_EMOJIS.map((emoji) => (
         <button
           key={emoji}
           type="button"
           onClick={() => onSelect(emoji)}
-          className="flex h-7 w-7 items-center justify-center rounded-lg text-base transition-transform hover:scale-125 hover:bg-gray-100"
-          title={`Réagir avec ${emoji}`}
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-lg hover:bg-muted"
+          aria-label={`Réagir avec ${emoji}`}
         >
           {emoji}
         </button>

@@ -25,9 +25,13 @@ async function protect(req, res, next) {
         .json({ message: "Not authorized, user not found" });
     }
 
+    // Compte suspendu ou supprimé par un administrateur
+    if (req.user.isActive === false) {
+      return res.status(401).json({ message: "Ce compte a été désactivé" });
+    }
+
     return next();
   } catch (error) {
-    console.error(error);
     return res.status(401).json({ message: "Not authorized, token failed" });
   }
 }

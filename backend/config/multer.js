@@ -59,15 +59,19 @@ const uploadDocument = multer({
   },
   fileFilter: function (req, file, cb) {
     // Vérifier que le fichier est d'un type autorisé
-    if (allowedMimeTypes.includes(file.mimetype)) {
+    // Beaucoup de navigateurs ne connaissent pas le type des fichiers Access et
+    // envoient un type générique : on se fie alors à l'extension.
+    const isAccessFile =
+      file.mimetype === "application/octet-stream" &&
+      /\.(mdb|accdb)$/i.test(file.originalname);
+    if (allowedMimeTypes.includes(file.mimetype) || isAccessFile) {
       cb(null, true);
     } else {
-      cb(
-        new Error(
-          "Type de fichier non autorisé. Types acceptés: PDF, PowerPoint, Word, Excel, Access"
-        ),
-        false
+      const error = new Error(
+        "Type de fichier non autorisé. Types acceptés: PDF, PowerPoint, Word, Excel, Access"
       );
+      error.status = 400;
+      cb(error, false);
     }
   },
 });

@@ -86,6 +86,22 @@ test("protect : next() appelé et req.user défini avec token valide", async () 
   assert.strictEqual(req.user._id, "user123");
 });
 
+test("protect : 401 si le compte est désactivé", async () => {
+  const token = jwt.sign({ id: "user123" }, process.env.JWT_SECRET, { expiresIn: "1h" });
+  fakeUser.isActive = false;
+  try {
+    const res = mockRes();
+    let nextCalled = false;
+    await protect({ headers: { authorization: `Bearer ${token}` } }, res, () => {
+      nextCalled = true;
+    });
+    assert.strictEqual(res.statusCode, 401);
+    assert.strictEqual(nextCalled, false);
+  } finally {
+    delete fakeUser.isActive;
+  }
+});
+
 // ---- ADMIN ONLY ----
 test("adminOnly : étudiant interdit (403)", () => {
   const req = { user: userWith("user", false) };

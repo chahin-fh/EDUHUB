@@ -48,19 +48,19 @@ export default function EmailVerificationBanner({
   };
 
   return (
-    <Alert className={cn("border-amber-200 bg-amber-50/80", className)}>
-      <MailWarning className="text-amber-600" />
-      <AlertTitle className="text-amber-800">
+    <Alert className={cn("border-amber-500/25 bg-amber-500/10", className)}>
+      <MailWarning className="text-amber-700 dark:text-amber-300" />
+      <AlertTitle className="text-amber-700 dark:text-amber-300">
         Votre email n&apos;est pas encore vérifié
       </AlertTitle>
       <AlertDescription>
-        <p className="text-amber-700">
+        <p className="text-amber-700 dark:text-amber-300">
           Certaines actions (créer un cours, envoyer des messages, devenir
           moniteur, poster des avis…) sont limitées tant que votre adresse
           email n&apos;est pas confirmée.
         </p>
         {sent ? (
-          <span className="inline-flex items-center gap-1.5 text-green-700 font-medium">
+          <span className="inline-flex items-center gap-1.5 text-green-700 dark:text-green-300 font-medium">
             <CheckCircle2 className="h-4 w-4" />
             Email de vérification envoyé ! Consultez votre boîte de réception.
           </span>
@@ -71,7 +71,7 @@ export default function EmailVerificationBanner({
             variant="outline"
             onClick={handleResend}
             disabled={isSending}
-            className="mt-2 border-amber-300 bg-white text-amber-800 hover:bg-amber-100 hover:text-amber-900 rounded-lg"
+            className="mt-2 border-amber-500/25 bg-card text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 hover:text-amber-700 dark:hover:text-amber-300 rounded-lg"
           >
             {isSending ? (
               <>
@@ -86,7 +86,7 @@ export default function EmailVerificationBanner({
             )}
           </Button>
         )}
-        {error && <p className="mt-1.5 text-red-600 text-xs">{error}</p>}
+        {error && <p className="mt-1.5 text-red-700 dark:text-red-300 text-xs">{error}</p>}
       </AlertDescription>
     </Alert>
   );

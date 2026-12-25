@@ -99,80 +99,80 @@ export default function ReviewManager() {
   };
 
   return (
-    <Card className="border-gray-200/80 bg-white/90 backdrop-blur-sm shadow-lg rounded-2xl overflow-hidden">
-      <CardHeader className="border-b border-gray-100">
+    <Card className="border-border bg-card backdrop-blur-sm shadow-sm rounded-2xl overflow-hidden">
+      <CardHeader className="border-b border-border">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-amber-100">
-              <MessageSquare className="h-5 w-5 text-amber-600" />
+            <div className="p-2 rounded-lg bg-amber-500/15">
+              <MessageSquare className="h-5 w-5 text-amber-700 dark:text-amber-300" />
             </div>
             <div>
               <CardTitle>Modération des avis</CardTitle>
-              <p className="text-sm text-gray-500 mt-0.5">{pagination.total} avis publiés — supprimez les contenus abusifs</p>
+              <p className="text-sm text-muted-foreground mt-0.5">{pagination.total} avis publiés — supprimez les contenus abusifs</p>
             </div>
           </div>
-          <Button variant="outline" size="sm" onClick={() => { setPage(1); fetchReviews(); }} className="gap-2 border-gray-200 rounded-xl">
+          <Button variant="outline" size="sm" onClick={() => { setPage(1); fetchReviews(); }} className="gap-2 border-border rounded-xl">
             <RefreshCw className="h-4 w-4" /> Actualiser
           </Button>
         </div>
       </CardHeader>
       <CardContent className="p-4 space-y-4">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Rechercher par auteur ou destinataire..."
-            className="pl-9 rounded-xl border-gray-200"
+            className="pl-9 rounded-xl border-border"
             value={searchInput}
             onChange={(e) => { setSearchInput(e.target.value); setPage(1); }}
           />
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+          <div className="flex items-center gap-2 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
             <AlertCircle className="h-4 w-4" /> {error}
           </div>
         )}
 
         {loading ? (
           <div className="flex justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+            <Loader2 className="h-8 w-8 animate-spin text-link" />
           </div>
         ) : reviews.length === 0 ? (
-          <div className="py-12 text-center text-gray-500">Aucun avis trouvé</div>
+          <div className="py-12 text-center text-muted-foreground">Aucun avis trouvé</div>
         ) : (
           <div className="space-y-3">
             {reviews.map((r) => {
               const busy = busyId === r._id;
               return (
-                <div key={r._id} className="flex items-start gap-4 rounded-xl border border-gray-100 p-4 hover:bg-amber-50/30 transition-colors">
-                  <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white font-bold flex-shrink-0">
+                <div key={r._id} className="flex items-start gap-4 rounded-xl border border-border p-4 hover:bg-amber-500/10 transition-colors">
+                  <div className="h-10 w-10 rounded-lg bg-amber-600 flex items-center justify-center text-white font-bold flex-shrink-0">
                     {initials(r.from)}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-gray-900">{displayName(r.from)}</span>
-                      <span className="text-gray-400 text-sm">→</span>
-                      <span className="font-medium text-gray-700">{displayName(r.to)}</span>
+                      <span className="font-medium text-foreground">{displayName(r.from)}</span>
+                      <span className="text-muted-foreground text-sm">→</span>
+                      <span className="font-medium text-foreground/80">{displayName(r.to)}</span>
                       <span className="flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((n) => (
-                          <Star key={n} className={`h-3.5 w-3.5 ${n <= r.rating ? "fill-amber-400 text-amber-400" : "text-gray-300"}`} />
+                          <Star key={n} className={`h-3.5 w-3.5 ${n <= r.rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/60"}`} />
                         ))}
                       </span>
                       {r.subject?.name && (
-                        <Badge variant="secondary" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                        <Badge variant="secondary" className="text-xs bg-primary/5 text-link border-primary/20">
                           {r.subject.name}
                         </Badge>
                       )}
                     </div>
                     {r.comment && (
-                      <p className="text-sm text-gray-600 mt-1.5 line-clamp-2">{r.comment}</p>
+                      <p className="text-sm text-muted-foreground mt-1.5 line-clamp-2">{r.comment}</p>
                     )}
-                    <p className="text-xs text-gray-400 mt-1.5">{timeAgo(r.createdAt)}</p>
+                    <p className="text-xs text-muted-foreground mt-1.5">{timeAgo(r.createdAt)}</p>
                   </div>
                   <Button
                     variant="ghost" size="sm" disabled={busy}
                     onClick={() => deleteReview(r)}
-                    className="gap-1 rounded-lg text-xs text-gray-500 hover:bg-red-50 hover:text-red-600 flex-shrink-0"
+                    className="gap-1 rounded-lg text-xs text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300 flex-shrink-0"
                   >
                     {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                     Supprimer
@@ -185,11 +185,11 @@ export default function ReviewManager() {
 
         {pagination.pages > 1 && (
           <div className="flex items-center justify-center gap-2 pt-2">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-lg border-gray-200">
+            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-lg border-border">
               Précédent
             </Button>
-            <span className="text-sm text-gray-500">Page {page} / {pagination.pages}</span>
-            <Button variant="outline" size="sm" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} className="rounded-lg border-gray-200">
+            <span className="text-sm text-muted-foreground">Page {page} / {pagination.pages}</span>
+            <Button variant="outline" size="sm" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} className="rounded-lg border-border">
               Suivant
             </Button>
           </div>

@@ -1,3 +1,10 @@
+const path = require("path");
+
+// À charger AVANT tout autre module : certains lisent process.env à l'import
+// (CORS, email…). Pas d'« override » : les variables définies par l'environnement
+// (docker-compose, hébergeur) restent prioritaires sur le fichier .env.
+require("dotenv").config({ path: path.resolve(__dirname, ".env") });
+
 const express = require("express");
 const http = require("http");
 const socketIo = require("socket.io");
@@ -5,20 +12,15 @@ const mongoose = require("mongoose");
 const bodyParser = require("body-parser");
 const passport = require("passport");
 const session = require("express-session");
-const path = require("path");
 const {
     helmet,
     limiter,
-    authLimiter,
     corsOptions,
     cors,
 } = require("./middleware/security");
+const sanitizeInput = require("./middleware/sanitize");
+const registerSockets = require("./socket");
 
-// Load environment variables from the root .env file
-require("dotenv").config({
-    path: path.resolve(__dirname, ".env"),
-    override: true,
-});
 
 // Passport Config
 require("./config/passport")(passport);
@@ -32,61 +34,14 @@ const io = socketIo(server, {
 // Expose io aux contrôleurs (ex: notification de statut de demande)
 app.set("io", io);
 
-// Socket.io for Signaling
-io.on("connection", (socket) => {
-    console.log("New client connected:", socket.id);
+// Signalisation des appels et notifications temps réel
+registerSockets(io);
 
-    socket.on("join", (userId) => {
-        socket.join(userId);
-        console.log(`User ${userId} joined room`);
-    });
-
-    socket.on("call-user", (data) => {
-        // data: { to, from, signalData, fromName, fromAvatar, isScreenShare }
-        console.log(`Calling user ${data.to} from ${data.from}`);
-        io.to(data.to).emit("incoming-call", {
-            signal: data.signalData,
-            from: data.from,
-            fromName: data.fromName,
-            fromAvatar: data.fromAvatar,
-            isScreenShare: data.isScreenShare,
-        });
-    });
-
-    socket.on("accept-call", (data) => {
-        // data: { to, signalData }
-        console.log(`Call accepted by ${socket.id}, sending to ${data.to}`);
-        io.to(data.to).emit("call-accepted", data.signalData);
-    });
-
-    socket.on("end-call", (data) => {
-        // data: { to }
-        console.log(`Ending call for ${data.to}`);
-        io.to(data.to).emit("call-ended");
-    });
-
-    socket.on("ice-candidate", (data) => {
-        // data: { to, candidate }
-        console.log(`Sending ICE candidate to ${data.to}`);
-        io.to(data.to).emit("ice-candidate", data.candidate);
-    });
-
-    socket.on("call-declined", (data) => {
-        // data: { to, from }
-        console.log(`Call declined by ${data.from}, notifying ${data.to}`);
-        io.to(data.to).emit("call-declined", { from: data.from });
-    });
-
-    socket.on("call-busy", (data) => {
-        // data: { to, from }
-        console.log(`Call busy from ${data.from}, notifying ${data.to}`);
-        io.to(data.to).emit("call-busy", { from: data.from });
-    });
-
-    socket.on("disconnect", () => {
-        console.log("Client disconnected:", socket.id);
-    });
-});
+// Derrière un proxy (Render, Nginx…) : TRUST_PROXY=1 pour que la limite de
+// requêtes s'applique à l'IP du visiteur et non à celle du proxy.
+if (process.env.TRUST_PROXY) {
+    app.set("trust proxy", Number(process.env.TRUST_PROXY) || 1);
+}
 
 // Middleware
 // crossOriginResourcePolicy: "cross-origin" permet au frontend (http://localhost:3000)
@@ -97,6 +52,24 @@ app.use(
     })
 );
 app.use(cors(corsOptions));
+
+// Fichiers publics (avatars, pièces jointes de chat). Les documents de cours
+// passent uniquement par /api/courses/:id/download, qui vérifie l'inscription.
+app.use("/uploads/documents", (req, res) => {
+    res.status(404).json({ message: "Fichier introuvable" });
+});
+app.use(
+    "/uploads",
+    express.static(path.join(__dirname, "uploads"), {
+        setHeaders: (res, filePath) => {
+            // Seules les images et les PDF s'ouvrent dans le navigateur
+            if (!/\.(png|jpe?g|gif|webp|pdf)$/i.test(filePath)) {
+                res.setHeader("Content-Disposition", "attachment");
+            }
+        },
+    })
+);
+
 app.use(limiter);
 
 // ⚠️ Webhook Stripe commenté (partie paiement désactivée)
@@ -105,6 +78,7 @@ app.use(limiter);
 
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+app.use(sanitizeInput);
 
 // Express session
 app.use(
@@ -140,7 +114,7 @@ const connectDB = async () => {
                 return;
             } catch (err) {
                 lastError = err;
-                console.error("✗ MongoDB connection failed for URI:", uri);
+                console.error("✗ MongoDB connection failed for URI:", uri.replace(/\/\/[^@/]*@/, "//***@"));
                 console.error("  ", err.message);
             }
         }
@@ -173,7 +147,7 @@ const adminRoutes = require("./routes/admin");
 app.use("/api/subjects", require("./routes/subjects"));
 
 // Routes
-app.use("/api/auth", authLimiter, authRoutes);
+app.use("/api/auth", authRoutes);
 app.use("/api/courses", coursesRoutes);
 app.use("/api/establishments", establishmentRoutes);
 app.use("/api/mentors", mentorsRoutes);
@@ -189,19 +163,26 @@ app.use("/api/course-reviews", courseReviewsRoutes);
 app.use("/api/stats", statsRoutes);
 app.use("/api/admin", adminRoutes);
 
-// Serve uploaded files
-app.use("/uploads", express.static("uploads"));
-app.use("/uploads/documents", express.static("uploads/documents"));
-
 app.get("/", (req, res) => {
     res.json({ message: "API is running", status: "ok" });
 });
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-    console.error("Error:", err);
-    res.status(err.status || 500).json({
-        message: err.message || "Internal server error",
+    // Fichier trop volumineux ou champ inattendu : erreur du client, pas du serveur
+    if (err.name === "MulterError") {
+        return res.status(400).json({
+            message:
+                err.code === "LIMIT_FILE_SIZE"
+                    ? "Le fichier est trop volumineux"
+                    : "Fichier invalide",
+        });
+    }
+
+    const status = err.status || 500;
+    if (status >= 500) console.error("Error:", err);
+    return res.status(status).json({
+        message: status >= 500 ? "Erreur interne du serveur" : err.message,
     });
 });
 

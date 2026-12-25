@@ -1,6 +1,8 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 
+import { API_BASE } from './api-config'
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
@@ -35,4 +37,33 @@ export function timeAgo(dateStr?: string | Date): string {
   if (hours < 24) return `Il y a ${hours} h`;
   const days = Math.floor(hours / 24);
   return `Il y a ${days} j`;
+}
+
+// Adresse d'un fichier servi par l'API (avatar, pièce jointe). Les anciennes
+// adresses absolues (« http://localhost:5000/uploads/… ») sont ramenées sur
+// l'API actuelle ; les autres URL http(s) sont laissées telles quelles.
+export function mediaUrl(url?: string | null): string | undefined {
+  if (!url) return undefined;
+  const index = url.indexOf("/uploads/");
+  if (index >= 0) return `${API_BASE}${url.slice(index)}`;
+  return /^(https?:|blob:|data:image\/)/i.test(url) ? url : undefined;
+}
+
+// Nom affichable d'un utilisateur, même incomplet
+export function displayName(
+  user?: { name?: string; username?: string } | null,
+  fallback = "Utilisateur"
+): string {
+  return user?.name || user?.username || fallback;
+}
+
+// Initiales pour les avatars (« Sami Ben Ali » → « SB »)
+export function initials(name?: string): string {
+  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
+  return (
+    parts
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join("") || "?"
+  );
 }

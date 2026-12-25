@@ -122,7 +122,7 @@ export default function SubjectsFilter({
               ))}
             </div>
             {subjects.length === 0 ? (
-              <p className="text-gray-500 text-center py-4">
+              <p className="text-muted-foreground text-center py-4">
                 Aucune matière disponible pour le moment
               </p>
             ) : (

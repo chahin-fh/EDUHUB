@@ -1,20 +1,39 @@
 const Establishment = require("../models/Establishment");
-const { uploadImage } = require("../config/cloudinary");
+const {
+  contains,
+  parsePagination,
+  sendError,
+} = require("../utils/helpers");
+
+// Champs modifiables par un admin (la note et les avis sont calculés)
+const EDITABLE_FIELDS = [
+  "name", "type", "address", "contact", "description", "logo", "images",
+  "programs", "facilities", "accreditation", "socialMedia",
+  "isActive", "isVerified", "featured",
+];
+const pickEditable = (body = {}) =>
+  Object.fromEntries(
+    EDITABLE_FIELDS.filter((key) => body[key] !== undefined).map((key) => [
+      key,
+      body[key],
+    ])
+  );
 
 // @desc    Get all establishments
 // @route   GET /api/establishments
 // @access  Public
 exports.getEstablishments = async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
+    const { page, limit, skip } = parsePagination(req.query, 10);
 
     const query = { isActive: true };
 
     // Search functionality
     if (req.query.search) {
-      query.$text = { $search: req.query.search };
+      // Recherche partielle (« univ » trouve « Université »)
+      query.$or = ["name", "description", "address.city"].map((field) => ({
+        [field]: contains(req.query.search),
+      }));
     }
 
     // Filter by type
@@ -24,7 +43,7 @@ exports.getEstablishments = async (req, res) => {
 
     // Filter by city
     if (req.query.city) {
-      query["address.city"] = new RegExp(req.query.city, "i");
+      query["address.city"] = contains(req.query.city);
     }
 
     const establishments = await Establishment.find(query)
@@ -46,10 +65,7 @@ exports.getEstablishments = async (req, res) => {
     });
   } catch (error) {
     console.error("Get establishments error:", error);
-    res.status(500).json({
-      message: "Server error while fetching establishments",
-      error: error.message,
-    });
+    sendError(res, error, "Erreur serveur");
   }
 };
 
@@ -64,20 +80,17 @@ exports.getEstablishment = async (req, res) => {
     );
 
     if (!establishment) {
-      return res.status(404).json({ message: "Establishment not found" });
+      return res.status(404).json({ message: "Établissement introuvable" });
     }
 
     if (!establishment.isActive) {
-      return res.status(404).json({ message: "Establishment not available" });
+      return res.status(404).json({ message: "Établissement introuvable" });
     }
 
     res.status(200).json(establishment);
   } catch (error) {
     console.error("Get establishment error:", error);
-    res.status(500).json({
-      message: "Server error while fetching establishment",
-      error: error.message,
-    });
+    sendError(res, error, "Erreur serveur");
   }
 };
 
@@ -86,43 +99,35 @@ exports.getEstablishment = async (req, res) => {
 // @access  Private/Admin
 exports.createEstablishment = async (req, res) => {
   try {
-    const establishmentData = req.body;
+    const establishmentData = pickEditable(req.body);
 
-    // Debug log pour voir les données reçues
-    console.log("Données reçues:", JSON.stringify(establishmentData, null, 2));
-
-    // Validation du champ type
-    if (!establishmentData.type || establishmentData.type.trim() === "") {
-      return res.status(400).json({
-        message: "Type field is required",
-        receivedData: establishmentData,
-      });
+    if (!establishmentData.name || !establishmentData.type) {
+      return res
+        .status(400)
+        .json({ message: "Le nom et le type sont obligatoires" });
     }
 
     // Check if establishment with same name already exists
     const existingEstablishment = await Establishment.findOne({
       name: establishmentData.name,
-      "address.city": establishmentData.address.city,
+      "address.city": establishmentData.address?.city,
     });
 
     if (existingEstablishment) {
       return res.status(400).json({
-        message: "Establishment with this name already exists in this city",
+        message: "Un établissement de ce nom existe déjà dans cette ville",
       });
     }
 
     const establishment = await Establishment.create(establishmentData);
 
     res.status(201).json({
-      message: "Establishment created successfully",
+      message: "Établissement ajouté",
       establishment,
     });
   } catch (error) {
     console.error("Create establishment error:", error);
-    res.status(500).json({
-      message: "Server error while creating establishment",
-      error: error.message,
-    });
+    sendError(res, error, "Erreur serveur");
   }
 };
 
@@ -134,25 +139,22 @@ exports.updateEstablishment = async (req, res) => {
     const establishment = await Establishment.findById(req.params.id);
 
     if (!establishment) {
-      return res.status(404).json({ message: "Establishment not found" });
+      return res.status(404).json({ message: "Établissement introuvable" });
     }
 
     const updatedEstablishment = await Establishment.findByIdAndUpdate(
       req.params.id,
-      req.body,
+      pickEditable(req.body),
       { new: true, runValidators: true }
     );
 
     res.status(200).json({
-      message: "Establishment updated successfully",
+      message: "Établissement modifié",
       establishment: updatedEstablishment,
     });
   } catch (error) {
     console.error("Update establishment error:", error);
-    res.status(500).json({
-      message: "Server error while updating establishment",
-      error: error.message,
-    });
+    sendError(res, error, "Erreur serveur");
   }
 };
 
@@ -164,21 +166,18 @@ exports.deleteEstablishment = async (req, res) => {
     const establishment = await Establishment.findById(req.params.id);
 
     if (!establishment) {
-      return res.status(404).json({ message: "Establishment not found" });
+      return res.status(404).json({ message: "Établissement introuvable" });
     }
 
     // Soft delete - set isActive to false
     await Establishment.findByIdAndUpdate(req.params.id, { isActive: false });
 
     res.status(200).json({
-      message: "Establishment deleted successfully",
+      message: "Établissement supprimé",
     });
   } catch (error) {
     console.error("Delete establishment error:", error);
-    res.status(500).json({
-      message: "Server error while deleting establishment",
-      error: error.message,
-    });
+    sendError(res, error, "Erreur serveur");
   }
 };
 
@@ -192,30 +191,30 @@ exports.addReview = async (req, res) => {
 
     if (!rating || !comment) {
       return res.status(400).json({
-        message: "Rating and comment are required",
+        message: "La note et le commentaire sont obligatoires",
       });
     }
 
-    if (rating < 1 || rating > 5) {
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       return res.status(400).json({
-        message: "Rating must be between 1 and 5",
+        message: "La note doit être un entier entre 1 et 5",
       });
     }
 
     const establishment = await Establishment.findById(req.params.id);
 
     if (!establishment) {
-      return res.status(404).json({ message: "Establishment not found" });
+      return res.status(404).json({ message: "Établissement introuvable" });
     }
 
     // Check if user already reviewed
     const existingReview = establishment.reviews.find(
-      (review) => review.user.toString() === userId.toString()
+      (review) => review.user?.toString() === userId.toString()
     );
 
     if (existingReview) {
       return res.status(400).json({
-        message: "You have already reviewed this establishment",
+        message: "Vous avez déjà noté cet établissement",
       });
     }
 
@@ -236,15 +235,12 @@ exports.addReview = async (req, res) => {
     await establishment.save();
 
     res.status(201).json({
-      message: "Review added successfully",
+      message: "Avis ajouté",
       establishment,
     });
   } catch (error) {
     console.error("Add review error:", error);
-    res.status(500).json({
-      message: "Server error while adding review",
-      error: error.message,
-    });
+    sendError(res, error, "Erreur serveur");
   }
 };
 
@@ -256,11 +252,11 @@ exports.uploadImages = async (req, res) => {
     const establishment = await Establishment.findById(req.params.id);
 
     if (!establishment) {
-      return res.status(404).json({ message: "Establishment not found" });
+      return res.status(404).json({ message: "Établissement introuvable" });
     }
 
     if (!req.files || req.files.length === 0) {
-      return res.status(400).json({ message: "No images provided" });
+      return res.status(400).json({ message: "Aucune image reçue" });
     }
 
     const imageUrls = req.files.map((file) => file.path);
@@ -270,15 +266,12 @@ exports.uploadImages = async (req, res) => {
     await establishment.save();
 
     res.status(200).json({
-      message: "Images uploaded successfully",
+      message: "Images ajoutées",
       images: imageUrls,
     });
   } catch (error) {
     console.error("Upload images error:", error);
-    res.status(500).json({
-      message: "Server error while uploading images",
-      error: error.message,
-    });
+    sendError(res, error, "Erreur serveur");
   }
 };
 
@@ -314,9 +307,6 @@ exports.getEstablishmentStats = async (req, res) => {
     });
   } catch (error) {
     console.error("Get establishment stats error:", error);
-    res.status(500).json({
-      message: "Server error while fetching establishment statistics",
-      error: error.message,
-    });
+    sendError(res, error, "Erreur serveur");
   }
 };

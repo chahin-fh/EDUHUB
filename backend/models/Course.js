@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { uniqueSlug } = require("../utils/helpers");
 
 const lessonSchema = new mongoose.Schema({
   title: {
@@ -216,14 +217,10 @@ courseSchema.pre("validate", function (next) {
 });
 
 // Generate slug before save
-courseSchema.pre("save", function (next) {
+courseSchema.pre("save", async function () {
   if (this.isModified("title") && this.title) {
-    this.slug = this.title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
+    this.slug = await uniqueSlug(this.constructor, this.title, this._id);
   }
-  next();
 });
 
 module.exports = mongoose.model("Course", courseSchema);

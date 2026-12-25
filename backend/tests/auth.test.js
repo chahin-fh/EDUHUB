@@ -36,6 +36,7 @@ const {
   loginUser,
   verifyEmail,
   resendVerificationEmail,
+  resetPassword,
 } = require("../controllers/authController");
 
 function mockRes() {
@@ -57,7 +58,7 @@ test("login : 400 si email manquant", async () => {
   const res = mockRes();
   await loginUser(req, res);
   assert.strictEqual(res.statusCode, 400);
-  assert.match(res.body.message, /required/i);
+  assert.match(res.body.message, /obligatoire/i);
 });
 
 test("login : 400 si mot de passe manquant", async () => {
@@ -65,7 +66,7 @@ test("login : 400 si mot de passe manquant", async () => {
   const res = mockRes();
   await loginUser(req, res);
   assert.strictEqual(res.statusCode, 400);
-  assert.match(res.body.message, /required/i);
+  assert.match(res.body.message, /obligatoire/i);
 });
 
 // ---- REGISTER ----
@@ -74,7 +75,7 @@ test("register : 400 si champs manquants", async () => {
   const res = mockRes();
   await registerUser(req, res);
   assert.strictEqual(res.statusCode, 400);
-  assert.match(res.body.message, /required/i);
+  assert.match(res.body.message, /obligatoire/i);
 });
 
 test("register : 400 si email invalide", async () => {
@@ -82,7 +83,7 @@ test("register : 400 si email invalide", async () => {
   const res = mockRes();
   await registerUser(req, res);
   assert.strictEqual(res.statusCode, 400);
-  assert.match(res.body.message, /Invalid email format/i);
+  assert.match(res.body.message, /email invalide/i);
 });
 
 test("register : 400 si mot de passe trop court", async () => {
@@ -90,7 +91,7 @@ test("register : 400 si mot de passe trop court", async () => {
   const res = mockRes();
   await registerUser(req, res);
   assert.strictEqual(res.statusCode, 400);
-  assert.match(res.body.message, /at least 6 characters/i);
+  assert.match(res.body.message, /au moins 8 caractères/i);
 });
 
 test("register : 400 si l'utilisateur existe déjà", async () => {
@@ -100,7 +101,7 @@ test("register : 400 si l'utilisateur existe déjà", async () => {
     const res = mockRes();
     await registerUser(req, res);
     assert.strictEqual(res.statusCode, 400);
-    assert.match(res.body.message, /already exists/i);
+    assert.match(res.body.message, /existe déjà/i);
   } finally {
     fakeUserModel.findOne = async () => null; // reset même si le test échoue
   }
@@ -121,7 +122,7 @@ test("verifyEmail : 400 si token manquant", async () => {
   const res = mockRes();
   await verifyEmail(req, res);
   assert.strictEqual(res.statusCode, 400);
-  assert.match(res.body.message, /token is required/i);
+  assert.match(res.body.message, /lien de vérification est obligatoire/i);
 });
 
 test("resendVerification : 400 si email manquant", async () => {
@@ -129,5 +130,44 @@ test("resendVerification : 400 si email manquant", async () => {
   const res = mockRes();
   await resendVerificationEmail(req, res);
   assert.strictEqual(res.statusCode, 400);
-  assert.match(res.body.message, /Email is required/i);
+  assert.match(res.body.message, /email est obligatoire/i);
+});
+
+// ---- SÉCURITÉ ----
+test("login : 400 si l'email est un opérateur Mongo", async () => {
+  const req = { body: { email: { $ne: null }, password: "secret123" } };
+  const res = mockRes();
+  await loginUser(req, res);
+  assert.strictEqual(res.statusCode, 400);
+});
+
+test("resetPassword : 400 si le token est un opérateur Mongo", async () => {
+  const req = { body: { token: { $ne: null }, newPassword: "nouveau-mdp-1" } };
+  const res = mockRes();
+  await resetPassword(req, res);
+  assert.strictEqual(res.statusCode, 400);
+});
+
+test("register : 400 si mot de passe de 7 caractères (minimum du modèle : 8)", async () => {
+  const req = { body: { name: "Jean", email: "jean@example.com", password: "1234567" } };
+  const res = mockRes();
+  await registerUser(req, res);
+  assert.strictEqual(res.statusCode, 400);
+});
+
+test("login : 403 si le compte est désactivé", async () => {
+  fakeUserModel.findOne = () => ({
+    select: async () => ({
+      _id: "u1",
+      isActive: false,
+      comparePassword: async () => true,
+    }),
+  });
+  try {
+    const res = mockRes();
+    await loginUser({ body: { email: "a@b.co", password: "secret123" } }, res);
+    assert.strictEqual(res.statusCode, 403);
+  } finally {
+    fakeUserModel.findOne = async () => null;
+  }
 });

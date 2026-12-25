@@ -1,6 +1,7 @@
 const Review = require("../models/Review");
 const MatchRequest = require("../models/MatchRequest");
 const User = require("../models/User");
+const { isObjectId } = require("../utils/helpers");
 
 // @desc    Create a review after an accepted match
 // @route   POST /api/reviews
@@ -15,8 +16,17 @@ exports.createReview = async (req, res) => {
       });
     }
 
-    if (rating < 1 || rating > 5) {
-      return res.status(400).json({ message: "La note doit être entre 1 et 5" });
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res
+        .status(400)
+        .json({ message: "La note doit être un entier entre 1 et 5" });
+    }
+    if (
+      !isObjectId(toUserId) ||
+      !isObjectId(subjectId) ||
+      (matchRequestId && !isObjectId(matchRequestId))
+    ) {
+      return res.status(400).json({ message: "Identifiant invalide" });
     }
 
     // Cannot review yourself
@@ -66,7 +76,7 @@ exports.createReview = async (req, res) => {
       subject: subjectId,
       matchRequest: matchRequest._id,
       rating,
-      comment: comment || "",
+      comment: typeof comment === "string" ? comment.trim().slice(0, 1000) : "",
     });
 
     // Update the target user's average rating
@@ -91,7 +101,7 @@ exports.createReview = async (req, res) => {
     });
   } catch (error) {
     console.error("Error creating review:", error);
-    res.status(500).json({ message: "Erreur lors de la création de l'avis", error: error.message });
+    res.status(500).json({ message: "Erreur lors de la création de l'avis" });
   }
 };
 
@@ -128,7 +138,7 @@ exports.getUserReviews = async (req, res) => {
     });
   } catch (error) {
     console.error("Error getting reviews:", error);
-    res.status(500).json({ message: "Erreur lors du chargement des avis", error: error.message });
+    res.status(500).json({ message: "Erreur lors du chargement des avis" });
   }
 };
 
@@ -148,7 +158,7 @@ exports.getMyReviews = async (req, res) => {
     });
   } catch (error) {
     console.error("Error getting my reviews:", error);
-    res.status(500).json({ message: "Erreur lors du chargement de vos avis", error: error.message });
+    res.status(500).json({ message: "Erreur lors du chargement de vos avis" });
   }
 };
 
@@ -188,6 +198,6 @@ exports.deleteReview = async (req, res) => {
     });
   } catch (error) {
     console.error("Error deleting review:", error);
-    res.status(500).json({ message: "Erreur lors de la suppression", error: error.message });
+    res.status(500).json({ message: "Erreur lors de la suppression" });
   }
 };

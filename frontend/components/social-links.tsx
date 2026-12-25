@@ -32,6 +32,8 @@ export default function SocialLinks({
     { href: normalizeUrl(linkedin), icon: Linkedin, label: "LinkedIn" },
   ];
 
+  if (!links.some((link) => link.href)) return null;
+
   return (
     <div className={cn("flex items-center gap-1", className)}>
       {links.map(({ href, icon: Icon, label }) =>
@@ -42,28 +44,17 @@ export default function SocialLinks({
             target="_blank"
             rel="noopener noreferrer"
             title={label}
+            aria-label={label}
             className={cn(
               "p-2 rounded-lg transition-colors",
               light
                 ? "text-blue-100 hover:text-white hover:bg-white/20"
-                : "text-gray-500 hover:text-gray-900 hover:bg-gray-100"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted"
             )}
           >
             <Icon size={iconSize} />
           </a>
-        ) : (
-          <span
-            key={label}
-            title={`${label} non renseigné`}
-            aria-disabled="true"
-            className={cn(
-              "p-2 rounded-lg cursor-not-allowed",
-              light ? "text-blue-100/40" : "text-gray-300"
-            )}
-          >
-            <Icon size={iconSize} />
-          </span>
-        )
+        ) : null
       )}
     </div>
   );

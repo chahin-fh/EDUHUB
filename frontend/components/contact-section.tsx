@@ -33,7 +33,7 @@ const contactInfo = [
     value: "contact@eduhub.tn",
     href: "mailto:contact@eduhub.tn",
     color: "from-blue-500 to-blue-600",
-    bgColor: "bg-blue-50",
+    bgColor: "bg-primary/5",
   },
   {
     icon: Phone,
@@ -41,7 +41,7 @@ const contactInfo = [
     value: "+216 XX XXX XXX",
     href: "tel:+216XXXXXXXXX",
     color: "from-green-500 to-green-600",
-    bgColor: "bg-green-50",
+    bgColor: "bg-green-500/10",
   },
   {
     icon: MapPin,
@@ -49,7 +49,7 @@ const contactInfo = [
     value: "Tunis, Tunisie",
     href: "#",
     color: "from-purple-500 to-purple-600",
-    bgColor: "bg-purple-50",
+    bgColor: "bg-purple-500/10",
   },
 ];
 
@@ -97,11 +97,11 @@ export default function ContactSection() {
             animate={{ scale: 1, opacity: 1 }}
             className="max-w-lg mx-auto text-center"
           >
-            <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-              <CheckCircle2 className="h-10 w-10 text-green-600" />
+            <div className="w-20 h-20 bg-green-500/15 rounded-full flex items-center justify-center mx-auto mb-6">
+              <CheckCircle2 className="h-10 w-10 text-green-700 dark:text-green-300" />
             </div>
-            <h2 className="text-3xl font-bold text-gray-900 mb-4">Message envoyé !</h2>
-            <p className="text-gray-600 mb-8">
+            <h2 className="text-3xl font-bold text-foreground mb-4">Message envoyé !</h2>
+            <p className="text-muted-foreground mb-8">
               Merci de nous avoir contactés. Nous vous répondrons dans les plus brefs délais.
             </p>
             <Button
@@ -125,14 +125,14 @@ export default function ContactSection() {
       }} />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
         <AnimatedSection className="text-center mb-16">
-          <span className="inline-flex items-center gap-2 px-4 py-2 bg-blue-100 text-blue-700 rounded-full text-sm font-medium mb-4">
+          <span className="inline-flex items-center gap-2 px-4 py-2 bg-primary/10 text-link rounded-full text-sm font-medium mb-4">
             <MessageSquare className="w-4 h-4" />
             Contact
           </span>
-          <h2 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
+          <h2 className="text-4xl md:text-3xl sm:text-4xl font-bold text-foreground mb-4">
             Restons en contact
           </h2>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
+          <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
             Vous avez une question ? N&apos;hésitez pas à nous contacter
           </p>
         </AnimatedSection>
@@ -146,14 +146,14 @@ export default function ContactSection() {
                   <motion.a
                     href={info.href}
                     whileHover={{ x: 5 }}
-                    className="flex items-center gap-5 p-5 bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md hover:border-blue-100 transition-all duration-300 group"
+                    className="flex items-center gap-5 p-5 bg-card rounded-2xl border border-border shadow-sm hover:shadow-md hover:border-primary/20 transition-all duration-300 group"
                   >
                     <div className={`w-14 h-14 ${info.bgColor} rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform duration-300`}>
-                      <info.icon className="w-6 h-6 text-gray-700" />
+                      <info.icon className="w-6 h-6 text-foreground/80" />
                     </div>
                     <div>
-                      <p className="text-sm text-gray-500 font-medium">{info.label}</p>
-                      <p className="text-gray-900 font-semibold">{info.value}</p>
+                      <p className="text-sm text-muted-foreground font-medium">{info.label}</p>
+                      <p className="text-foreground font-semibold">{info.value}</p>
                     </div>
                   </motion.a>
                 </StaggerItem>
@@ -163,12 +163,12 @@ export default function ContactSection() {
 
           {/* Contact Form */}
           <AnimatedSection direction="right">
-            <Card className="border-gray-100 shadow-lg bg-white rounded-2xl overflow-hidden">
-              <CardHeader className="bg-gradient-to-r from-blue-50 to-purple-50 pb-6">
-                <CardTitle className="text-2xl font-bold text-gray-900">
+            <Card className="border-border shadow-sm bg-card rounded-2xl overflow-hidden">
+              <CardHeader className="bg-primary/10 pb-6">
+                <CardTitle className="text-2xl font-bold text-foreground">
                   Envoyez-nous un message
                 </CardTitle>
-                <CardDescription className="text-gray-600">
+                <CardDescription className="text-muted-foreground">
                   Nous vous répondrons dans les 24 heures
                 </CardDescription>
               </CardHeader>
@@ -184,7 +184,7 @@ export default function ContactSection() {
                         required
                         value={formData.name}
                         onChange={handleChange}
-                        className="h-12 border-gray-200 focus:border-blue-500 transition-all"
+                        className="h-12 border-border transition-all"
                       />
                     </div>
                     <div className="space-y-2">
@@ -197,7 +197,7 @@ export default function ContactSection() {
                         required
                         value={formData.email}
                         onChange={handleChange}
-                        className="h-12 border-gray-200 focus:border-blue-500 transition-all"
+                        className="h-12 border-border transition-all"
                       />
                     </div>
                   </div>
@@ -210,7 +210,7 @@ export default function ContactSection() {
                       required
                       value={formData.subject}
                       onChange={handleChange}
-                      className="h-12 border-gray-200 focus:border-blue-500 transition-all"
+                      className="h-12 border-border transition-all"
                     />
                   </div>
                   <div className="space-y-2">
@@ -223,11 +223,11 @@ export default function ContactSection() {
                       required
                       value={formData.message}
                       onChange={handleChange}
-                      className="border-gray-200 focus:border-blue-500 transition-all resize-none"
+                      className="border-border transition-all resize-none"
                     />
                   </div>
                   {error && (
-                    <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+                    <p className="text-sm text-red-700 dark:text-red-300 bg-red-500/10 border border-red-500/25 rounded-lg px-4 py-3">
                       {error}
                     </p>
                   )}
@@ -235,7 +235,7 @@ export default function ContactSection() {
                     <Button
                       type="submit"
                       disabled={isLoading}
-                      className="w-full h-12 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium rounded-xl shadow-lg shadow-blue-500/25 transition-all"
+                      className="w-full h-12 bg-primary hover:bg-primary/90 text-white font-medium rounded-xl shadow-sm transition-all"
                     >
                       {isLoading ? (
                         <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Envoi...</>

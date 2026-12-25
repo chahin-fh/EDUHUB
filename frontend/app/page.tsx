@@ -1,370 +1,239 @@
 "use client";
 
-import { API_BASE } from "@/lib/api-config";
-
-import { useState, useEffect, useCallback, Suspense } from "react";
-import dynamic from "next/dynamic";
-import { motion } from "framer-motion";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { 
-  Search, 
-  BookOpen, 
-  Users, 
-  MessageSquare, 
-  Star,
-  ArrowRight,
-  Sparkles,
-  GraduationCap,
-  Shield,
-  Zap,
-  ChevronRight
-} from "lucide-react";
-import { AnimatedSection, StaggerContainer, StaggerItem, AnimatedCard } from "@/components/animated-section";
-
-const HeroSection = dynamic(() => import("@/components/hero-section"), {
-  loading: () => <div className="h-[500px] bg-muted/50 animate-pulse rounded-xl shimmer-placeholder"></div>,
-});
-
-const MentorGrid = dynamic(() => import("@/components/mentor-grid"), {
-  loading: () => (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {[1, 2, 3].map((i) => (
-        <div key={i} className="h-64 rounded-xl shimmer-placeholder"></div>
-      ))}
-    </div>
-  ),
-});
-
-const AuthSection = dynamic(() => import("@/components/auth-section"), {
-  loading: () => <div className="h-[500px] my-12 shimmer-placeholder rounded-xl"></div>,
-});
-
-const Footer = dynamic(() => import("@/components/footer"), {
-  loading: () => null,
-});
-
-const ErrorMessage = ({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) => (
-  <motion.div
-    initial={{ opacity: 0, y: 10 }}
-    animate={{ opacity: 1, y: 0 }}
-    className="p-4 bg-red-50 text-red-700 rounded-lg my-4 border border-red-200"
-  >
-    <h2 className="font-bold text-lg mb-2">Une erreur est survenue</h2>
-    <p className="mb-4">{message}</p>
-    <button
-      onClick={onRetry}
-      className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors active:scale-95"
-    >
-      Réessayer
-    </button>
-  </motion.div>
-);
-
-const features = [
-  {
-    icon: GraduationCap,
-    title: "Apprentissage Pair-à-Pair",
-    desc: "Apprenez avec d'autres étudiants qui maîtrisent les matières que vous voulez découvrir.",
-    color: "from-blue-500 to-blue-600",
-    bgColor: "bg-blue-50",
-  },
-  {
-    icon: Star,
-    title: "Système de Notation",
-    desc: "Évaluez vos sessions et construisez votre réputation au sein de la communauté.",
-    color: "from-purple-500 to-purple-600",
-    bgColor: "bg-purple-50",
-  },
-  {
-    icon: MessageSquare,
-    title: "Messagerie Intégrée",
-    desc: "Discutez en temps réel, passez des appels vidéo et partagez votre écran.",
-    color: "from-green-500 to-green-600",
-    bgColor: "bg-green-50",
-  },
-  {
-    icon: Shield,
-    title: "Profils Vérifiés",
-    desc: "Consultez les avis et les notes des autres étudiants avant de choisir.",
-    color: "from-orange-500 to-orange-600",
-    bgColor: "bg-orange-50",
-  },
-  {
-    icon: Zap,
-    title: "Matching Intelligent",
-    desc: "Trouvez le mentor parfait grâce à notre système de matching par matière et niveau.",
-    color: "from-pink-500 to-pink-600",
-    bgColor: "bg-pink-50",
-  },
-  {
-    icon: Users,
-    title: "Communauté Active",
-    desc: "Rejoignez une communauté d'étudiants passionnés qui partagent leurs connaissances.",
-    color: "from-teal-500 to-teal-600",
-    bgColor: "bg-teal-50",
-  },
-];
+import { useRouter } from "next/navigation";
+import { ArrowRight, Search } from "lucide-react";
+import CourseCard from "@/components/courses/course-card";
+import Footer from "@/components/footer";
+import MentorTile, {
+  type MentorSummary,
+} from "@/components/mentors/mentor-tile";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+import { api } from "@/lib/api";
+import type { Course } from "@/lib/courses";
 
 interface HomeStats {
   users: number;
   monitors: number;
   courses: number;
   subjects: number;
-  averageRating: number | null;
 }
 
-const statItems: {
-  key: "users" | "monitors" | "courses" | "subjects";
-  label: string;
-  icon: any;
-  suffix?: string;
-}[] = [
-  { key: "users", label: "Étudiants actifs", icon: Users, suffix: "+" },
-  { key: "monitors", label: "Mentors", icon: GraduationCap, suffix: "+" },
-  { key: "courses", label: "Cours disponibles", icon: BookOpen, suffix: "+" },
-  { key: "subjects", label: "Matières", icon: Star, suffix: "+" },
+interface SubjectSummary {
+  _id: string;
+  name: string;
+  mentorCount: number;
+}
+
+const steps = [
+  {
+    title: "Choisissez une matière",
+    text: "Chaque matière montre les étudiants qui l'enseignent, leur niveau et les avis reçus.",
+  },
+  {
+    title: "Demandez une session",
+    text: "Votre demande part en un clic. Dès qu'elle est acceptée, une conversation s'ouvre.",
+  },
+  {
+    title: "Travaillez ensemble",
+    text: "Messages, appels audio ou vidéo et partage d'écran, directement dans EduHub.",
+  },
 ];
 
+const container = "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8";
+
 export default function Home() {
-  const [error, setError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [homeStats, setHomeStats] = useState<HomeStats | null>(null);
+  const { isAuthenticated } = useAuth();
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [stats, setStats] = useState<HomeStats | null>(null);
+  const [subjects, setSubjects] = useState<SubjectSummary[]>([]);
+  const [mentors, setMentors] = useState<MentorSummary[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const res = await fetch(`${API_BASE}/api/stats/home`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success) setHomeStats(data.stats);
-        }
-      } catch (err) {
-        console.error("Error fetching home stats:", err);
-      }
-    };
-    fetchStats();
+    // Chaque bloc est facultatif : s'il échoue, il n'est simplement pas affiché
+    api("/api/stats/home")
+      .then((data) => setStats(data.stats))
+      .catch(() => undefined);
+    api("/api/matching/subjects")
+      .then((data) =>
+        setSubjects(
+          data.subjects.sort(
+            (a: SubjectSummary, b: SubjectSummary) =>
+              b.mentorCount - a.mentorCount
+          )
+        )
+      )
+      .catch(() => undefined);
+    api("/api/usersList/public?limit=3")
+      .then((data) => setMentors(data.users))
+      .catch(() => undefined);
+    api("/api/courses")
+      .then((data) => setCourses(data.courses.slice(0, 3)))
+      .catch(() => undefined);
   }, []);
 
-  const handleSearch = useCallback((query: string) => {
-    try {
-      setSearchQuery(query);
-      setError(null);
-    } catch (err) {
-      setError("Erreur lors de la recherche");
-      console.error(err);
-    }
-  }, []);
-
-  const handleRetry = () => {
-    setError(null);
-    setSearchQuery("");
+  const search = (event: FormEvent) => {
+    event.preventDefault();
+    const value = query.trim();
+    router.push(
+      value ? `/mentors?q=${encodeURIComponent(value)}` : "/mentors"
+    );
   };
 
+  const figures = stats
+    ? ([
+        ["étudiants", stats.users],
+        ["mentors", stats.monitors],
+        ["cours", stats.courses],
+        ["matières", stats.subjects],
+      ] as const)
+    : [];
+
   return (
-    <div className="min-h-screen bg-white">
-      <main className="flex-1">
-        <HeroSection stats={homeStats} />
-
-        {/* Features Section */}
-        <AnimatedSection className="py-20 bg-gradient-to-b from-white to-gray-50">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center mb-16">
-              <motion.span
-                initial={{ opacity: 0, y: 10 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-blue-100 text-blue-700 rounded-full text-sm font-medium mb-4"
-              >
-                <Sparkles className="w-4 h-4" />
-                Fonctionnalités
-              </motion.span>
-              <motion.h2
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.1 }}
-                className="text-4xl md:text-5xl font-bold text-gray-900 mb-4"
-              >
-                Tout ce dont vous avez besoin
-              </motion.h2>
-              <motion.p
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: 0.2 }}
-                className="text-xl text-gray-600 max-w-2xl mx-auto"
-              >
-                Une plateforme complète pour apprendre, enseigner et collaborer
-              </motion.p>
+    <div>
+      <section className="bg-hero text-white">
+        <div className={`${container} py-16 sm:py-24`}>
+          <h1 className="max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">
+            Apprenez avec un étudiant qui maîtrise déjà la matière
+          </h1>
+          <p className="mt-5 max-w-xl text-lg text-white/80">
+            EduHub met en relation ceux qui bloquent sur un sujet et ceux qui
+            savent l&apos;expliquer.
+          </p>
+          <form onSubmit={search} className="mt-8 flex max-w-xl gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Quelle matière ?"
+                aria-label="Rechercher un mentor par matière ou par nom"
+                className="h-12 w-full rounded-lg border-0 bg-card pl-12 pr-4 text-base text-foreground placeholder:text-muted-foreground"
+              />
             </div>
-
-            <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {features.map((feature, i) => (
-                <StaggerItem key={i}>
-                  <AnimatedCard className="group relative bg-white rounded-2xl p-8 border border-gray-100 shadow-sm hover:shadow-xl transition-shadow duration-300">
-                    <div className={`w-14 h-14 rounded-xl ${feature.bgColor} flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300`}>
-                      <feature.icon className={`w-7 h-7 text-${feature.color.split(" ")[0].replace("from-", "")}`} />
-                    </div>
-                    <h3 className="text-xl font-bold text-gray-900 mb-3">
-                      {feature.title}
-                    </h3>
-                    <p className="text-gray-600 leading-relaxed">
-                      {feature.desc}
-                    </p>
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r ${feature.color} scale-x-0 group-hover:scale-x-100 transition-transform duration-500 origin-left rounded-b-2xl" />
-                  </AnimatedCard>
-                </StaggerItem>
+            <Button
+              type="submit"
+              className="h-12 bg-white px-5 text-blue-900 hover:bg-white/90"
+            >
+              Chercher
+            </Button>
+          </form>
+          {subjects.length > 0 && (
+            <ul className="mt-5 flex flex-wrap gap-2">
+              {subjects.slice(0, 5).map((subject) => (
+                <li key={subject._id}>
+                  <Link
+                    href={`/mentors?subject=${encodeURIComponent(
+                      subject.name
+                    )}`}
+                    className="block rounded-md border border-white/25 px-3 py-1.5 text-sm transition-colors hover:bg-white/10"
+                  >
+                    {subject.name}
+                  </Link>
+                </li>
               ))}
-            </StaggerContainer>
-          </div>
-        </AnimatedSection>
+            </ul>
+          )}
+          {figures.length > 0 && (
+            <dl className="mt-12 flex flex-wrap gap-x-10 gap-y-4 border-t border-white/20 pt-6">
+              {figures.map(([label, value]) => (
+                <div key={label} className="flex items-baseline gap-2">
+                  <dd className="order-first text-2xl font-bold">
+                    {value.toLocaleString("fr-FR")}
+                  </dd>
+                  <dt className="text-sm text-white/75">{label}</dt>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      </section>
 
-        {/* Real-time Stats Band */}
-        <AnimatedSection direction="none" className="py-16 bg-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 p-8 md:p-12 shadow-2xl shadow-blue-500/20">
-              <div className="absolute -top-24 -right-24 w-72 h-72 bg-white/10 rounded-full blur-3xl" />
-              <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-white/10 rounded-full blur-3xl" />
-              <div className="relative grid grid-cols-2 lg:grid-cols-4 gap-8">
-                {statItems.map((stat, i) => (
-                  <motion.div
-                    key={stat.key}
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: i * 0.1 }}
-                    className="text-center"
-                  >
-                    <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-sm mb-3">
-                      <stat.icon className="w-6 h-6 text-white" />
-                    </div>
-                    <div className="text-3xl md:text-4xl font-bold text-white">
-                      {homeStats
-                        ? `${homeStats[stat.key].toLocaleString("fr-FR")}${stat.suffix || ""}`
-                        : "—"}
-                    </div>
-                    <div className="mt-1 text-sm text-blue-100">{stat.label}</div>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </AnimatedSection>
+      <div className={`${container} space-y-20 py-16 sm:py-20`}>
+        <section>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            De la question à la session
+          </h2>
+          <ol className="mt-8 grid gap-8 md:grid-cols-3">
+            {steps.map((step, index) => (
+              <li key={step.title} className="border-t-2 border-primary pt-5">
+                <h3 className="font-semibold">
+                  {index + 1}. {step.title}
+                </h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {step.text}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-        {/* Search Section */}
-        <AnimatedSection direction="none" className="py-20">
-          <div className="max-w-4xl mx-auto px-4">
-            <div className="text-center mb-12">
-              <h2 className="text-4xl font-bold text-gray-900 mb-4">
-                Trouvez votre mentor
+        {mentors.length > 0 && (
+          <section>
+            <div className="flex items-end justify-between gap-4">
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Des mentors disponibles
               </h2>
-              <p className="text-lg text-gray-600">
-                Parcourez notre communauté de mentors et trouvez celui qui vous correspond
-              </p>
+              <Button asChild variant="ghost" className="text-link">
+                <Link href="/mentors">
+                  Tous les mentors <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
             </div>
-
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              viewport={{ once: true }}
-              className="relative max-w-2xl mx-auto mb-8"
-            >
-              <div className="flex items-center bg-white border-2 border-gray-200 rounded-full px-6 py-4 focus-within:border-blue-500 transition-all duration-300 shadow-sm hover:shadow-md">
-                <Search className="w-5 h-5 text-gray-400 mr-3 flex-shrink-0" />
-                <input
-                  type="text"
-                  placeholder="Rechercher un mentor par nom, matière..."
-                  value={searchQuery}
-                  onChange={(e) => handleSearch(e.target.value)}
-                  className="flex-1 bg-transparent outline-none placeholder-gray-400 text-lg"
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery("")}
-                    className="p-1 hover:bg-gray-100 rounded-full transition-colors"
-                  >
-                    <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                )}
-              </div>
-            </motion.div>
-
-            {error && <ErrorMessage message={error} onRetry={handleRetry} />}
-
-            <div className="mt-8">
-              <MentorGrid subject="" search={searchQuery} />
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {mentors.map((mentor) => (
+                <MentorTile key={mentor._id} mentor={mentor} />
+              ))}
             </div>
+          </section>
+        )}
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              whileInView={{ opacity: 1 }}
-              viewport={{ once: true }}
-              className="text-center mt-12"
-            >
-              <Link
-                href="/apprendre"
-                className="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-full font-medium hover:shadow-lg hover:shadow-blue-500/25 transition-all duration-300 active:scale-95"
-              >
-                Voir tous les mentors
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </motion.div>
+        {courses.length > 0 && (
+          <section>
+            <div className="flex items-end justify-between gap-4">
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Derniers cours
+              </h2>
+              <Button asChild variant="ghost" className="text-link">
+                <Link href="/cours">
+                  Tous les cours <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {courses.map((course) => (
+                <CourseCard key={course._id} course={course} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="flex flex-col items-start gap-6 rounded-2xl bg-hero p-8 text-white sm:p-10 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">
+              Vous maîtrisez une matière ?
+            </h2>
+            <p className="mt-2 max-w-lg text-white/80">
+              Ajoutez-la à votre profil : les étudiants qui en ont besoin
+              pourront vous demander une session.
+            </p>
           </div>
-        </AnimatedSection>
-
-        {/* CTA Section */}
-        <AnimatedSection className="py-20 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600">
-          <div className="max-w-4xl mx-auto px-4 text-center">
-            <motion.h2
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="text-4xl md:text-5xl font-bold text-white mb-6"
-            >
-              Prêt à commencer votre voyage ?
-            </motion.h2>
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.1 }}
-              className="text-xl text-blue-100 mb-10 max-w-2xl mx-auto"
-            >
-              Rejoignez des centaines d&apos;étudiants qui apprennent et enseignent chaque jour
-            </motion.p>
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.2 }}
-              className="flex flex-col sm:flex-row gap-4 justify-center"
-            >
-              <Link
-                href="/inscription"
-                className="px-8 py-4 bg-white text-blue-600 rounded-full font-bold hover:bg-blue-50 transition-all duration-300 active:scale-95 shadow-lg"
-              >
-                Créer un compte gratuit
-              </Link>
-              <Link
-                href="/apprendre"
-                className="px-8 py-4 border-2 border-white/30 text-white rounded-full font-medium hover:bg-white/10 transition-all duration-300 active:scale-95"
-              >
-                Explorer sans compte
-              </Link>
-            </motion.div>
-          </div>
-        </AnimatedSection>
-
-        <AuthSection />
-      </main>
+          <Button
+            asChild
+            size="lg"
+            className="bg-white text-blue-900 hover:bg-white/90"
+          >
+            <Link href={isAuthenticated ? "/profile" : "/inscription"}>
+              {isAuthenticated ? "Compléter mon profil" : "Créer un compte"}
+            </Link>
+          </Button>
+        </section>
+      </div>
       <Footer />
     </div>
   );

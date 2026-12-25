@@ -1,6 +1,5 @@
-"use client";
-
-import { API_BASE } from "@/lib/api-config";
+import { redirect } from "next/navigation";
+// import { API_BASE } from "@/lib/api-config";
 
 // =====================================================================
 // ⚠️ PAGE DES PAIEMENTS — CODE COMMENTÉ
@@ -114,11 +113,11 @@ import { API_BASE } from "@/lib/api-config";
 //   const getStatusColor = (status: Payment["paymentStatus"]) => {
 //     switch (status) {
 //       case "completed":
-//         return "bg-green-100 text-green-800 border-green-200";
+//         return "bg-green-500/15 text-green-700 dark:text-green-300 border-green-500/25";
 //       case "pending":
-//         return "bg-amber-100 text-amber-800 border-amber-200";
+//         return "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25";
 //       case "refunded":
-//         return "bg-red-100 text-red-800 border-red-200";
+//         return "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/25";
 //     }
 //   };
 // 
@@ -142,10 +141,10 @@ import { API_BASE } from "@/lib/api-config";
 // 
 //   if (isLoading) {
 //     return (
-//       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center">
+//       <div className="min-h-screen bg-background flex items-center justify-center">
 //         <div className="text-center">
-//           <Loader2 className="h-12 w-12 animate-spin text-blue-600 mx-auto mb-4" />
-//           <p className="text-gray-500">Chargement...</p>
+//           <Loader2 className="h-12 w-12 animate-spin text-link mx-auto mb-4" />
+//           <p className="text-muted-foreground">Chargement...</p>
 //         </div>
 //       </div>
 //     );
@@ -155,13 +154,13 @@ import { API_BASE } from "@/lib/api-config";
 // 
 //   return (
 //     <PageTransition>
-//       <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
+//       <div className="min-h-screen bg-background">
 //         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 //           {/* Header */}
 //           <AnimatedSection>
 //             <Link
 //               href="/dashboard"
-//               className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 mb-6 transition-colors"
+//               className="inline-flex items-center gap-2 text-link hover:text-link mb-6 transition-colors"
 //             >
 //               <ArrowLeft className="h-4 w-4" />
 //               Retour au tableau de bord
@@ -171,7 +170,7 @@ import { API_BASE } from "@/lib/api-config";
 //               <motion.div
 //                 initial={{ scale: 0 }}
 //                 animate={{ scale: 1 }}
-//                 className="p-3 bg-gradient-to-br from-blue-500 to-purple-500 rounded-2xl shadow-lg"
+//                 className="p-3 bg-primary rounded-2xl shadow-sm"
 //               >
 //                 <CreditCard className="h-6 w-6 text-white" />
 //               </motion.div>
@@ -179,15 +178,15 @@ import { API_BASE } from "@/lib/api-config";
 //                 <motion.span
 //                   initial={{ opacity: 0, y: 10 }}
 //                   animate={{ opacity: 1, y: 0 }}
-//                   className="inline-flex items-center gap-2 px-4 py-1.5 bg-blue-100 text-blue-700 rounded-full text-sm font-medium mb-2"
+//                   className="inline-flex items-center gap-2 px-4 py-1.5 bg-primary/10 text-link rounded-full text-sm font-medium mb-2"
 //                 >
 //                   <Sparkles className="w-4 h-4" />
 //                   Paiements
 //                 </motion.span>
-//                 <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+//                 <h1 className="text-3xl font-bold text-foreground tracking-tight">
 //                   Historique des paiements
 //                 </h1>
-//                 <p className="text-gray-500 mt-1">
+//                 <p className="text-muted-foreground mt-1">
 //                   Consultez l&apos;historique de vos achats de cours
 //                 </p>
 //               </div>
@@ -197,13 +196,13 @@ import { API_BASE } from "@/lib/api-config";
 //           {/* Content */}
 //           {fetchLoading ? (
 //             <div className="flex justify-center py-20">
-//               <Loader2 className="h-12 w-12 animate-spin text-blue-600" />
+//               <Loader2 className="h-12 w-12 animate-spin text-link" />
 //             </div>
 //           ) : error ? (
-//             <Card className="border-red-200 bg-red-50/50">
+//             <Card className="border-red-500/25 bg-red-500/10">
 //               <CardContent className="p-8 text-center">
 //                 <AlertCircle className="h-12 w-12 text-red-400 mx-auto mb-4" />
-//                 <p className="text-red-600 font-medium">{error}</p>
+//                 <p className="text-red-700 dark:text-red-300 font-medium">{error}</p>
 //                 <Button
 //                   onClick={fetchPayments}
 //                   variant="outline"
@@ -218,25 +217,25 @@ import { API_BASE } from "@/lib/api-config";
 //               initial={{ opacity: 0, y: 20 }}
 //               animate={{ opacity: 1, y: 0 }}
 //             >
-//               <Card className="border-dashed border-2 border-gray-300 bg-white/50">
+//               <Card className="border-dashed border-2 border-border bg-card">
 //                 <CardContent className="p-16 text-center">
 //                   <motion.div
 //                     initial={{ scale: 0 }}
 //                     animate={{ scale: 1 }}
 //                     transition={{ delay: 0.2, type: "spring" }}
 //                   >
-//                     <CreditCard className="h-16 w-16 text-gray-300 mx-auto mb-4" />
+//                     <CreditCard className="h-16 w-16 text-muted-foreground/60 mx-auto mb-4" />
 //                   </motion.div>
-//                   <h3 className="text-xl font-semibold text-gray-900 mb-2">
+//                   <h3 className="text-xl font-semibold text-foreground mb-2">
 //                     Aucun paiement
 //                   </h3>
-//                   <p className="text-gray-500 mb-6">
+//                   <p className="text-muted-foreground mb-6">
 //                     Vous n&apos;avez pas encore effectué d&apos;achat sur la
 //                     plateforme.
 //                   </p>
 //                   <Button
 //                     onClick={() => router.push("/cours")}
-//                     className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
+//                     className="bg-primary hover:bg-primary/90"
 //                   >
 //                     Parcourir les cours
 //                   </Button>
@@ -252,26 +251,26 @@ import { API_BASE } from "@/lib/api-config";
 //                   animate={{ opacity: 1, y: 0 }}
 //                   transition={{ delay: index * 0.05 }}
 //                 >
-//                   <Card className="group hover:shadow-lg transition-all duration-300 border-gray-200/80 bg-white/90 backdrop-blur-sm rounded-xl overflow-hidden">
+//                   <Card className="group hover:shadow-md transition-all duration-300 border-border bg-card backdrop-blur-sm rounded-xl overflow-hidden">
 //                     <CardContent className="p-6">
 //                       <div className="flex flex-col lg:flex-row lg:items-center gap-4">
 //                         {/* Course Info */}
 //                         <div className="flex-1 min-w-0">
 //                           <div className="flex items-start gap-4">
-//                             <div className="p-3 bg-gradient-to-br from-blue-100 to-purple-100 rounded-xl flex-shrink-0">
-//                               <FileText className="h-6 w-6 text-blue-600" />
+//                             <div className="p-3 bg-primary/10 rounded-xl flex-shrink-0">
+//                               <FileText className="h-6 w-6 text-link" />
 //                             </div>
 //                             <div className="min-w-0">
 //                               <Link
 //                                 href={`/cours/${payment.course?._id || ""}`}
-//                                 className="font-semibold text-gray-900 hover:text-blue-600 transition-colors line-clamp-1"
+//                                 className="font-semibold text-foreground hover:text-link transition-colors line-clamp-1"
 //                               >
 //                                 {payment.course?.title ||
 //                                   payment.course?.courseName ||
 //                                   "Cours supprimé"}
 //                               </Link>
 //                               {payment.course?.category && (
-//                                 <p className="text-sm text-gray-500 mt-1">
+//                                 <p className="text-sm text-muted-foreground mt-1">
 //                                   {payment.course.category}
 //                                 </p>
 //                               )}
@@ -285,7 +284,7 @@ import { API_BASE } from "@/lib/api-config";
 //                                   {getStatusIcon(payment.paymentStatus)}
 //                                   {getStatusLabel(payment.paymentStatus)}
 //                                 </Badge>
-//                                 <span className="text-xs text-gray-400">
+//                                 <span className="text-xs text-muted-foreground">
 //                                   {formatDate(payment.paymentDate)}
 //                                 </span>
 //                               </div>
@@ -296,11 +295,11 @@ import { API_BASE } from "@/lib/api-config";
 //                         {/* Amount & Actions */}
 //                         <div className="flex items-center gap-4 lg:flex-shrink-0">
 //                           <div className="text-right">
-//                             <p className="text-2xl font-bold text-gray-900">
+//                             <p className="text-2xl font-bold text-foreground">
 //                               {formatPrice(payment.amountPaid || 0)}
 //                             </p>
 //                             {payment.paymentMethod && (
-//                               <p className="text-xs text-gray-500 capitalize">
+//                               <p className="text-xs text-muted-foreground capitalize">
 //                                 {payment.paymentMethod}
 //                               </p>
 //                             )}
@@ -324,21 +323,21 @@ import { API_BASE } from "@/lib/api-config";
 // 
 //                       {/* Progress bar */}
 //                       {payment.status === "active" && (
-//                         <div className="mt-4 pt-4 border-t border-gray-100">
+//                         <div className="mt-4 pt-4 border-t border-border">
 //                           <div className="flex items-center justify-between text-sm mb-1.5">
-//                             <span className="text-gray-600">Progression</span>
-//                             <span className="font-semibold text-gray-900">
+//                             <span className="text-muted-foreground">Progression</span>
+//                             <span className="font-semibold text-foreground">
 //                               {payment.completionPercentage || 0}%
 //                             </span>
 //                           </div>
-//                           <div className="w-full bg-gray-100 rounded-full h-2 overflow-hidden">
+//                           <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
 //                             <motion.div
 //                               initial={{ width: 0 }}
 //                               animate={{
 //                                 width: `${payment.completionPercentage || 0}%`,
 //                               }}
 //                               transition={{ duration: 1, delay: 0.3 }}
-//                               className="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full"
+//                               className="h-full bg-primary rounded-full"
 //                             />
 //                           </div>
 //                         </div>
@@ -354,8 +353,8 @@ import { API_BASE } from "@/lib/api-config";
 //     </PageTransition>
 //   );
 // }
-// Page désactivée (partie paiement commentée) : /paiements reste
-// accessible mais n'affiche plus rien.
+// Page désactivée (partie paiement commentée) : /paiements renvoie vers les
+// cours au lieu d'une page vide.
 export default function PaiementsPage() {
-  return null;
+  redirect("/cours");
 }

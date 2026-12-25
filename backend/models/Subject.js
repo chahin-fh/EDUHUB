@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { uniqueSlug } = require('../utils/helpers');
 
 const SubjectSchema = new mongoose.Schema({
   name: {
@@ -22,14 +23,10 @@ const SubjectSchema = new mongoose.Schema({
 });
 
 // Generate slug before save
-SubjectSchema.pre('save', function (next) {
+SubjectSchema.pre('save', async function () {
   if (this.isModified('name') && this.name) {
-    this.slug = this.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
+    this.slug = await uniqueSlug(this.constructor, this.name, this._id);
   }
-  next();
 });
 
 SubjectSchema.index({ name: 'text', category: 'text' });

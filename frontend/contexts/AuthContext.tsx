@@ -8,6 +8,7 @@ import {
   ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { API_BASE } from "@/lib/api-config";
 
 interface ExpertiseItem {
   subject: string | { _id: string; name: string; slug: string };
@@ -51,6 +52,7 @@ interface User {
   monitorProfile?: MonitorProfile;
   learningGoals?: LearningGoal[];
   name?: string;
+  createdAt?: string;
 }
 
 interface AuthContextType {
@@ -79,12 +81,22 @@ const isTokenValid = (token: string): boolean => {
 const isTokenExpired = (token: string): boolean => {
   if (!token) return true;
   try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
+    // Un JWT est encodé en base64url : « - » et « _ » ne sont pas acceptés par atob
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64));
     const currentTime = Date.now() / 1000;
     return payload.exp < currentTime;
   } catch {
     return true;
   }
+};
+
+// L'API renvoie « _id » et parfois un seul des deux champs name / username :
+// toute l'application peut compter sur id, name et username.
+const normalizeUser = (user: User): User => {
+  const id = user._id || user.id;
+  const name = user.name || user.username || "Utilisateur";
+  return { ...user, _id: id, id, name, username: user.username || name };
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -93,40 +105,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    // Check if user is logged in on initial load
-    const checkAuth = () => {
-      try {
-        const storedUser = localStorage.getItem("user");
-        const token = localStorage.getItem("authToken");
-
-        if (
-          storedUser &&
-          token &&
-          isTokenValid(token) &&
-          !isTokenExpired(token)
-        ) {
-          setUser(JSON.parse(storedUser));
-        } else {
-          localStorage.removeItem("authToken");
-          localStorage.removeItem("user");
-        }
-      } catch (error) {
-        console.error("Error checking auth status:", error);
-        localStorage.removeItem("authToken");
-        localStorage.removeItem("user");
-      } finally {
-        setIsLoading(false);
-      }
+    const clearSession = () => {
+      localStorage.removeItem("authToken");
+      localStorage.removeItem("user");
     };
 
-    checkAuth();
+    try {
+      const storedUser = localStorage.getItem("user");
+      const token = localStorage.getItem("authToken");
+
+      if (
+        !storedUser ||
+        !token ||
+        !isTokenValid(token) ||
+        isTokenExpired(token)
+      ) {
+        clearSession();
+        return;
+      }
+
+      setUser(normalizeUser(JSON.parse(storedUser)));
+
+      // La copie locale peut être périmée (rôle changé, email vérifié, compte
+      // suspendu) : on la rafraîchit en arrière-plan.
+      fetch(`${API_BASE}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then(async (response) => {
+          // L'utilisateur s'est déconnecté ou reconnecté entre-temps
+          if (localStorage.getItem("authToken") !== token) return;
+          if (response.status === 401) {
+            clearSession();
+            setUser(null);
+          } else if (response.ok) {
+            const fresh = normalizeUser(await response.json());
+            localStorage.setItem("user", JSON.stringify(fresh));
+            setUser(fresh);
+          }
+        })
+        .catch(() => {
+          // API injoignable : on garde la session locale
+        });
+    } catch (error) {
+      console.error("Error checking auth status:", error);
+      clearSession();
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   const login = (token: string, userData: User) => {
     if (isTokenValid(token)) {
       localStorage.setItem("authToken", token);
-      localStorage.setItem("user", JSON.stringify(userData));
-      setUser(userData);
+      const normalized = normalizeUser(userData);
+      localStorage.setItem("user", JSON.stringify(normalized));
+      setUser(normalized);
     } else {
       console.error("Invalid token provided");
     }
@@ -142,11 +175,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const updateUser = (userData: Partial<User>) => {
-    if (user) {
-      const updatedUser = { ...user, ...userData };
-      setUser(updatedUser);
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-    }
+    setUser((current) => {
+      if (!current) return current;
+      const updated = normalizeUser({ ...current, ...userData });
+      localStorage.setItem("user", JSON.stringify(updated));
+      return updated;
+    });
   };
 
   const value = {
@@ -160,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={value}>
-      {!isLoading && children}
+      {children}
     </AuthContext.Provider>
   );
 }

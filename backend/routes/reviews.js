@@ -1,5 +1,9 @@
 const express = require("express");
 const router = express.Router();
+const { validateIdParam } = require("../utils/helpers");
+
+router.param("id", validateIdParam);
+router.param("userId", validateIdParam);
 const protect = require("../middleware/authMiddleware");
 const requireEmailVerification = require("../middleware/emailVerification");
 const {

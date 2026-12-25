@@ -9,27 +9,30 @@ const {
   resetPassword,
   verifyEmail,
   resendVerificationEmail,
+  changePassword,
 } = require("../controllers/authController");
 
 const protect = require("../middleware/authMiddleware");
 const { adminOnly } = protect;
 const User = require("../models/User");
 const { uploadAvatar } = require("../config/multer");
+const { loginLimiter, authLimiter } = require("../middleware/security");
 
 // Local Auth
-router.post("/inscription", registerUser);
-router.post("/connexion", loginUser);
+router.post("/inscription", authLimiter, registerUser);
+router.post("/connexion", loginLimiter, loginUser);
 
 // User count
 router.get("/users/count", protect, adminOnly, getUserCount);
 
 // Password reset
-router.post("/forgot-password", forgotPassword);
-router.post("/reset-password", resetPassword);
+router.post("/forgot-password", authLimiter, forgotPassword);
+router.post("/reset-password", authLimiter, resetPassword);
+router.put("/change-password", authLimiter, protect, changePassword);
 
 // Email verification
 router.get("/verify-email/:token", verifyEmail);
-router.post("/resend-verification", resendVerificationEmail);
+router.post("/resend-verification", authLimiter, resendVerificationEmail);
 
 // @desc    Get user data
 // @route   GET /api/auth/me
@@ -49,7 +52,7 @@ router.get("/me", protect, async (req, res) => {
     res.status(200).json(user);
   } catch (error) {
     console.error("Get me error:", error);
-    res.status(500).json({ message: "Server error", error: error.message });
+    res.status(500).json({ message: "Erreur serveur" });
   }
 });
 
@@ -71,7 +74,8 @@ router.post(
 
       res.json({ success: true, url: user.avatar });
     } catch (error) {
-      res.status(500).json({ error: error.message });
+      console.error("Upload avatar error:", error);
+      res.status(500).json({ error: "Erreur lors de l'enregistrement de la photo" });
     }
   }
 );

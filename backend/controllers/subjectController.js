@@ -1,15 +1,17 @@
 const Subject = require('../models/Subject');
+const User = require('../models/User');
+const { sendError } = require('../utils/helpers');
 
 // @desc    Get all subjects
 // @route   GET /api/subjects
 // @access  Public
 exports.getSubjects = async (req, res) => {
   try {
-    const subjects = await Subject.find();
+    const subjects = await Subject.find().sort({ name: 1 }).collation({ locale: 'fr' });
     res.json(subjects);
   } catch (err) {
     console.error(err.message);
-    res.status(500).send('Server Error');
+    sendError(res, err, 'Erreur serveur');
   }
 };
 
@@ -19,6 +21,10 @@ exports.getSubjects = async (req, res) => {
 exports.addSubject = async (req, res) => {
   const { name, category } = req.body;
 
+  if (typeof name !== 'string' || !name.trim()) {
+    return res.status(400).json({ message: 'Le nom de la matière est obligatoire' });
+  }
+
   try {
     const newSubject = new Subject({
       name,
@@ -26,13 +32,13 @@ exports.addSubject = async (req, res) => {
     });
 
     const subject = await newSubject.save();
-    res.json(subject);
+    res.status(201).json(subject);
   } catch (err) {
     console.error(err.message);
     if (err.code === 11000) {
-      return res.status(400).json({ message: 'Subject already exists' });
+      return res.status(400).json({ message: 'Cette matière existe déjà' });
     }
-    res.status(500).json({ message: 'Server Error', error: err.message });
+    sendError(res, err, 'Erreur serveur');
   }
 };
 
@@ -40,12 +46,12 @@ exports.addSubject = async (req, res) => {
 // @route   PUT /api/subjects/:id
 // @access  Private/Admin
 exports.updateSubject = async (req, res) => {
-  const { name, category, icon } = req.body;
+  const { name, category } = req.body;
 
   try {
     let subject = await Subject.findById(req.params.id);
 
-    if (!subject) return res.status(404).json({ msg: 'Subject not found' });
+    if (!subject) return res.status(404).json({ message: 'Matière introuvable' });
 
     if (name !== undefined) subject.name = name;
     if (category !== undefined) subject.category = category;
@@ -54,7 +60,10 @@ exports.updateSubject = async (req, res) => {
     res.json(subject);
   } catch (err) {
     console.error(err.message);
-    res.status(500).send('Server Error');
+    if (err.code === 11000) {
+      return res.status(400).json({ message: 'Cette matière existe déjà' });
+    }
+    sendError(res, err, 'Erreur serveur');
   }
 };
 
@@ -66,12 +75,28 @@ exports.deleteSubject = async (req, res) => {
     const subject = await Subject.findByIdAndDelete(req.params.id);
 
     if (!subject) {
-      return res.status(404).json({ msg: 'Subject not found' });
+      return res.status(404).json({ message: 'Matière introuvable' });
     }
 
-    res.json({ msg: 'Subject removed' });
+    // Retirer la matière des profils : une référence orpheline casserait l'affichage
+    await User.updateMany(
+      {
+        $or: [
+          { 'monitorProfile.expertise.subject': subject._id },
+          { 'learningGoals.subject': subject._id },
+        ],
+      },
+      {
+        $pull: {
+          'monitorProfile.expertise': { subject: subject._id },
+          learningGoals: { subject: subject._id },
+        },
+      }
+    );
+
+    res.json({ success: true, message: 'Matière supprimée' });
   } catch (err) {
     console.error(err.message);
-    res.status(500).send('Server Error');
+    sendError(res, err, 'Erreur serveur');
   }
 };

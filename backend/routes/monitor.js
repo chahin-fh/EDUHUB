@@ -1,11 +1,15 @@
 const express = require("express");
 const router = express.Router();
+const { validateIdParam } = require("../utils/helpers");
+
+router.param("id", validateIdParam);
 const User = require("../models/User");
 const Course = require("../models/Course");
 const Enrollment = require("../models/Enrollment");
 const protect = require("../middleware/authMiddleware");
 const { monitorOnly } = protect;
 const requireEmailVerification = require("../middleware/emailVerification");
+const { normalizeSubjects } = require("../controllers/userController");
 
 // @desc    Statistiques du tableau de bord mentor
 // @route   GET /api/monitor/stats
@@ -114,7 +118,7 @@ router.post("/toggle", protect, requireEmailVerification, async (req, res) => {
     const user = await User.findById(req.user._id);
 
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({ message: "Utilisateur introuvable" });
     }
 
     // Admin can always be monitor
@@ -130,8 +134,8 @@ router.post("/toggle", protect, requireEmailVerification, async (req, res) => {
     res.json({
       success: true,
       message: user.isMonitor
-        ? "Monitor status activated"
-        : "Monitor status deactivated",
+        ? "Statut de moniteur activé"
+        : "Statut de moniteur désactivé",
       isMonitor: user.isMonitor,
       monitorProfile: user.monitorProfile,
     });
@@ -148,20 +152,24 @@ router.put("/profile", protect, requireEmailVerification, async (req, res) => {
     const user = await User.findById(req.user._id);
 
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({ message: "Utilisateur introuvable" });
     }
 
     if (!user.isMonitor && user.role !== "admin") {
-      return res.status(403).json({ message: "Monitor access required" });
+      return res.status(403).json({ message: "Accès réservé aux moniteurs" });
     }
 
     const { expertise, bio } = req.body;
 
     if (expertise) {
-      user.monitorProfile.expertise = expertise;
+      user.monitorProfile.expertise = normalizeSubjects(
+        expertise,
+        "Intermédiaire",
+        user.monitorProfile.expertise
+      );
     }
 
-    if (bio) {
+    if (typeof bio === "string") {
       user.bio = bio;
     }
 
@@ -169,7 +177,7 @@ router.put("/profile", protect, requireEmailVerification, async (req, res) => {
 
     res.json({
       success: true,
-      message: "Monitor profile updated",
+      message: "Profil de moniteur mis à jour",
       monitorProfile: user.monitorProfile,
       bio: user.bio,
     });
@@ -184,8 +192,9 @@ router.put("/profile", protect, requireEmailVerification, async (req, res) => {
 router.get("/all", async (req, res) => {
   try {
     const monitors = await User.find({
+      isActive: true,
       $or: [{ isMonitor: true }, { role: "admin" }],
-    }).select("name username email bio monitorProfile avatar role isMonitor");
+    }).select("name username bio monitorProfile avatar role isMonitor");
 
     res.json({
       success: true,
@@ -202,12 +211,15 @@ router.get("/all", async (req, res) => {
 // @access  Public
 router.get("/:id", async (req, res) => {
   try {
-    const monitor = await User.findById(req.params.id).select(
-      "name username email bio monitorProfile avatar role isMonitor"
+    const monitor = await User.findOne({
+      _id: req.params.id,
+      isActive: true,
+    }).select(
+      "name username bio monitorProfile avatar role isMonitor"
     );
 
     if (!monitor || (!monitor.isMonitor && monitor.role !== "admin")) {
-      return res.status(404).json({ message: "Monitor not found" });
+      return res.status(404).json({ message: "Moniteur introuvable" });
     }
 
     res.json({

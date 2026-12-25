@@ -84,7 +84,10 @@ export default function UserManager() {
   }, [page, search, roleFilter, statusFilter]);
 
   useEffect(() => {
-    const t = setTimeout(() => setSearch(searchInput), 300);
+    const t = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(1);
+    }, 300);
     return () => clearTimeout(t);
   }, [searchInput]);
 
@@ -134,21 +137,21 @@ export default function UserManager() {
 
   return (
     <div className="space-y-6">
-      <Card className="border-gray-200/80 bg-white/90 backdrop-blur-sm shadow-lg rounded-2xl overflow-hidden">
-        <CardHeader className="border-b border-gray-100">
+      <Card className="border-border bg-card backdrop-blur-sm shadow-sm rounded-2xl overflow-hidden">
+        <CardHeader className="border-b border-border">
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-purple-100">
-                <Shield className="h-5 w-5 text-purple-600" />
+              <div className="p-2 rounded-lg bg-purple-500/15">
+                <Shield className="h-5 w-5 text-purple-700 dark:text-purple-300" />
               </div>
               <div>
                 <CardTitle>Gestion des utilisateurs</CardTitle>
-                <p className="text-sm text-gray-500 mt-0.5">
-                  {pagination.total} utilisateurs — suspendre, promouvoir, vérifier, supprimer
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  {pagination.total} compte{pagination.total > 1 ? "s" : ""}
                 </p>
               </div>
             </div>
-            <Button variant="outline" size="sm" onClick={() => { setPage(1); fetchUsers(); }} className="gap-2 border-gray-200 rounded-xl">
+            <Button variant="outline" size="sm" onClick={() => { setPage(1); fetchUsers(); }} className="gap-2 border-border rounded-xl">
               <RefreshCw className="h-4 w-4" /> Actualiser
             </Button>
           </div>
@@ -157,16 +160,18 @@ export default function UserManager() {
           {/* Filtres */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Rechercher par nom, email..."
-                className="pl-9 rounded-xl border-gray-200"
+                className="pl-9 rounded-xl border-border"
                 value={searchInput}
-                onChange={(e) => { setSearchInput(e.target.value); setPage(1); }}
+                onChange={(e) => setSearchInput(e.target.value)}
+                aria-label="Rechercher un utilisateur"
               />
             </div>
             <select
-              className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+              aria-label="Filtrer"
+              className="h-11 w-full rounded-xl border border-border bg-card px-3 text-sm"
               value={roleFilter}
               onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }}
             >
@@ -176,7 +181,8 @@ export default function UserManager() {
               <option value="admin">Admins</option>
             </select>
             <select
-              className="h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+              aria-label="Filtrer"
+              className="h-11 w-full rounded-xl border border-border bg-card px-3 text-sm"
               value={statusFilter}
               onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
             >
@@ -188,47 +194,47 @@ export default function UserManager() {
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+            <div className="flex items-center gap-2 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-300">
               <AlertCircle className="h-4 w-4" /> {error}
             </div>
           )}
 
           {/* Liste */}
-          {loading ? (
+          {loading && users.length === 0 ? (
             <div className="flex justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+              <Loader2 className="h-8 w-8 animate-spin text-link" />
             </div>
           ) : users.length === 0 ? (
-            <div className="py-12 text-center text-gray-500">Aucun utilisateur trouvé</div>
+            <div className="py-12 text-center text-muted-foreground">Aucun utilisateur trouvé</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wider text-gray-400">
+                  <tr className="border-b border-border text-left text-xs text-muted-foreground">
                     <th className="px-3 py-2">Utilisateur</th>
                     <th className="px-3 py-2">Rôle</th>
                     <th className="px-3 py-2">Statut</th>
                     <th className="px-3 py-2 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-border">
                   {users.map((u) => {
                     const busy = busyId === u._id;
                     return (
-                      <tr key={u._id} className="hover:bg-blue-50/40 transition-colors">
+                      <tr key={u._id} className="hover:bg-primary/5 transition-colors">
                         <td className="px-3 py-3">
                           <div className="flex items-center gap-3">
-                            <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                            <div className="h-9 w-9 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
                               {(u.name || u.username || u.email || "?").charAt(0).toUpperCase()}
                             </div>
                             <div className="min-w-0">
-                              <div className="font-medium text-gray-900 truncate flex items-center gap-1.5">
+                              <div className="font-medium text-foreground truncate flex items-center gap-1.5">
                                 {u.name || u.username}
                                 {u.monitorProfile?.verified && (
                                   <CheckCircle2 className="h-3.5 w-3.5 text-green-500" />
                                 )}
                               </div>
-                              <div className="text-xs text-gray-400 flex items-center gap-1 truncate">
+                              <div className="text-xs text-muted-foreground flex items-center gap-1 truncate">
                                 <Mail className="h-3 w-3" /> {u.email}
                               </div>
                             </div>
@@ -236,20 +242,20 @@ export default function UserManager() {
                         </td>
                         <td className="px-3 py-3">
                           <div className="flex flex-wrap gap-1">
-                            {isAdmin(u) && <Badge className="bg-red-100 text-red-800 border-red-200">Admin</Badge>}
-                            {u.isMonitor && <Badge className="bg-blue-100 text-blue-800 border-blue-200">Moniteur</Badge>}
+                            {isAdmin(u) && <Badge className="bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/25">Admin</Badge>}
+                            {u.isMonitor && <Badge className="bg-primary/10 text-link border-primary/20">Moniteur</Badge>}
                             {!isAdmin(u) && !u.isMonitor && (
-                              <Badge className="bg-gray-100 text-gray-700 border-gray-200">Utilisateur</Badge>
+                              <Badge className="bg-muted text-foreground/80 border-border">Utilisateur</Badge>
                             )}
                           </div>
                         </td>
                         <td className="px-3 py-3">
                           <div className="flex flex-col gap-1">
-                            <span className={`inline-flex items-center gap-1 text-xs font-medium ${u.isActive ? "text-green-600" : "text-red-500"}`}>
+                            <span className={`inline-flex items-center gap-1 text-xs font-medium ${u.isActive ? "text-green-700 dark:text-green-300" : "text-red-500"}`}>
                               <span className={`h-1.5 w-1.5 rounded-full ${u.isActive ? "bg-green-500" : "bg-red-500"}`} />
                               {u.isActive ? "Actif" : "Suspendu"}
                             </span>
-                            <span className={`inline-flex items-center gap-1 text-xs ${u.emailVerified ? "text-blue-600" : "text-gray-400"}`}>
+                            <span className={`inline-flex items-center gap-1 text-xs ${u.emailVerified ? "text-link" : "text-muted-foreground"}`}>
                               {u.emailVerified ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
                               Email {u.emailVerified ? "vérifié" : "non vérifié"}
                             </span>
@@ -265,7 +271,7 @@ export default function UserManager() {
                                   onClick={() =>
                                     runAction(u, { isActive: !u.isActive }, u.isActive ? "Utilisateur suspendu" : "Utilisateur réactivé")
                                   }
-                                  className={`gap-1 rounded-lg text-xs ${u.isActive ? "text-red-600 hover:bg-red-50" : "text-green-600 hover:bg-green-50"}`}
+                                  className={`gap-1 rounded-lg text-xs ${u.isActive ? "text-red-700 dark:text-red-300 hover:bg-red-500/10" : "text-green-700 dark:text-green-300 hover:bg-green-500/10"}`}
                                 >
                                   {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : u.isActive ? <UserX className="h-3.5 w-3.5" /> : <UserCheck className="h-3.5 w-3.5" />}
                                   {u.isActive ? "Suspendre" : "Réactiver"}
@@ -275,7 +281,7 @@ export default function UserManager() {
                                   onClick={() =>
                                     runAction(u, { isMonitor: !u.isMonitor }, u.isMonitor ? "Statut moniteur retiré" : "Promu moniteur")
                                   }
-                                  className="gap-1 rounded-lg text-xs text-blue-600 hover:bg-blue-50"
+                                  className="gap-1 rounded-lg text-xs text-link hover:bg-primary/5"
                                 >
                                   {u.isMonitor ? "Retirer moniteur" : "Promouvoir moniteur"}
                                 </Button>
@@ -285,7 +291,7 @@ export default function UserManager() {
                                     onClick={() =>
                                       runAction(u, { monitorVerified: !u.monitorProfile?.verified }, u.monitorProfile?.verified ? "Vérification retirée" : "Mentor vérifié ✓")
                                     }
-                                    className="gap-1 rounded-lg text-xs text-amber-600 hover:bg-amber-50"
+                                    className="gap-1 rounded-lg text-xs text-amber-700 dark:text-amber-300 hover:bg-amber-500/10"
                                   >
                                     {u.monitorProfile?.verified ? "Retirer vérif." : "Vérifier mentor"}
                                   </Button>
@@ -294,7 +300,7 @@ export default function UserManager() {
                                   <Button
                                     variant="ghost" size="sm" disabled={busy}
                                     onClick={() => runAction(u, { emailVerified: true }, "Email vérifié manuellement")}
-                                    className="gap-1 rounded-lg text-xs text-purple-600 hover:bg-purple-50"
+                                    className="gap-1 rounded-lg text-xs text-purple-700 dark:text-purple-300 hover:bg-purple-500/10"
                                   >
                                     <CheckCircle2 className="h-3.5 w-3.5" /> Vérifier email
                                   </Button>
@@ -302,7 +308,7 @@ export default function UserManager() {
                                 <Button
                                   variant="ghost" size="sm" disabled={busy}
                                   onClick={() => deleteUser(u)}
-                                  className="gap-1 rounded-lg text-xs text-gray-500 hover:bg-red-50 hover:text-red-600"
+                                  className="gap-1 rounded-lg text-xs text-muted-foreground hover:bg-red-500/10 hover:text-red-700 dark:hover:text-red-300"
                                 >
                                   {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                                   Supprimer
@@ -310,7 +316,7 @@ export default function UserManager() {
                               </>
                             )}
                             {isAdmin(u) && (
-                              <span className="text-xs text-gray-400 flex items-center gap-1">
+                              <span className="text-xs text-muted-foreground flex items-center gap-1">
                                 <Star className="h-3.5 w-3.5" /> Compte protégé
                               </span>
                             )}
@@ -327,13 +333,13 @@ export default function UserManager() {
           {/* Pagination */}
           {pagination.pages > 1 && (
             <div className="flex items-center justify-center gap-2 pt-2">
-              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-lg border-gray-200">
+              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-lg border-border">
                 Précédent
               </Button>
-              <span className="text-sm text-gray-500">
+              <span className="text-sm text-muted-foreground">
                 Page {page} / {pagination.pages}
               </span>
-              <Button variant="outline" size="sm" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} className="rounded-lg border-gray-200">
+              <Button variant="outline" size="sm" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} className="rounded-lg border-border">
                 Suivant
               </Button>
             </div>

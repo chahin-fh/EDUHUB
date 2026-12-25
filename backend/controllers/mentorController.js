@@ -1,4 +1,8 @@
 const User = require("../models/User");
+const { contains, isObjectId } = require("../utils/helpers");
+
+// Champs privés jamais exposés par ces routes publiques
+const PRIVATE_FIELDS = "-password -email -phone -birthdate -lastLogin";
 
 // @desc    Get all potential mentors (students who teach)
 // @route   GET /api/mentors
@@ -13,18 +17,20 @@ exports.getMentors = async (req, res) => {
     // If search term provided, search by name or username
     if (search) {
       query.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { username: { $regex: search, $options: "i" } },
+        { name: contains(search) },
+        { username: contains(search) },
       ];
     }
 
     // If subject provided (ObjectId), search in expertise array
     if (subject) {
-      query["monitorProfile.expertise.subject"] = subject;
+      query["monitorProfile.expertise.subject"] = isObjectId(subject)
+        ? subject
+        : { $in: [] };
     }
 
     const mentors = await User.find(query)
-      .select("-password")
+      .select(PRIVATE_FIELDS)
       .populate({
         path: "monitorProfile.expertise.subject",
         select: "name slug",
@@ -38,7 +44,7 @@ exports.getMentors = async (req, res) => {
     res.json(mentors);
   } catch (err) {
     console.error(err.message);
-    res.status(500).json({ message: "Server Error" });
+    res.status(500).json({ message: "Erreur serveur" });
   }
 };
 
@@ -52,7 +58,7 @@ exports.getMentorById = async (req, res) => {
       isMonitor: true,
       isActive: true,
     })
-      .select("-password")
+      .select(PRIVATE_FIELDS)
       .populate({
         path: "monitorProfile.expertise.subject",
         select: "name slug",
@@ -63,12 +69,12 @@ exports.getMentorById = async (req, res) => {
       });
 
     if (!mentor) {
-      return res.status(404).json({ message: "Mentor not found" });
+      return res.status(404).json({ message: "Mentor introuvable" });
     }
 
     res.json(mentor);
   } catch (err) {
     console.error(err.message);
-    res.status(500).json({ message: "Server Error" });
+    res.status(500).json({ message: "Erreur serveur" });
   }
 };
